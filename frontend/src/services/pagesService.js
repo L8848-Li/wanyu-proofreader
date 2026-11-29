@@ -23,29 +23,29 @@ export async function countProjectPages(projectId) {
   return countPages(relationFilter('project', projectId))
 }
 
-export async function listProjectPageWindow(projectId, startIndex, endIndex) {
+export async function listProjectPagesAtIndexes(projectId, indexes) {
   const pageSize = 100
-  const firstPage = Math.floor(startIndex / pageSize) + 1
-  const lastPage = Math.floor(endIndex / pageSize) + 1
-  const filter = relationFilter('project', projectId)
+  const offsetsByPage = new Map()
+  for (const index of indexes) {
+    const page = Math.floor(index / pageSize) + 1
+    const offsets = offsetsByPage.get(page) ?? []
+    offsets.push(index % pageSize)
+    offsetsByPage.set(page, offsets)
+  }
+
   const rows = []
-  let totalItems = 0
-  for (let page = firstPage; page <= lastPage; page++) {
-    const result = await listPagesWithFallback({
-      page,
-      perPage: pageSize,
-      filter,
-      sort: 'page_number',
-      fields: 'id,status,page_number'
+  for (const [page, offsets] of offsetsByPage) {
+    const { items } = await getPagedProjectPages(projectId, page, pageSize, {
+      sort: 'page_number,id',
+      fields: 'id,status',
+      skipTotal: true
     })
-    rows.push(...(result.items || []))
-    totalItems = Number(result.totalItems || 0)
+    for (const offset of offsets) {
+      const row = items[offset]
+      if (row) rows.push(row)
+    }
   }
-  const offset = startIndex - (firstPage - 1) * pageSize
-  return {
-    items: rows.slice(offset, offset + endIndex - startIndex + 1),
-    totalItems
-  }
+  return rows
 }
 
 export async function listPendingProofreadTasks(page, perPage) {

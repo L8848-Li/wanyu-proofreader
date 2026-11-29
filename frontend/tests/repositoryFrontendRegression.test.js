@@ -250,7 +250,23 @@ regression(
     )
     const runRange = async (rows, input, { countFails = false } = {}) => {
       const calls = []
-      let windowCalls = 0
+      const pb = {
+        collection: () => ({
+          getList: async (page, perPage, options) => {
+            calls.push({ page, perPage, options })
+            if (countFails) throw new Error('count failed')
+            return {
+              items: rows.slice((page - 1) * perPage, page * perPage),
+              totalItems: options.skipTotal ? -1 : rows.length
+            }
+          }
+        })
+      }
+      const { countProjectPages, listProjectPagesAtIndexes } = evaluate(
+        'services/pagesService.js',
+        ['countProjectPages', 'listProjectPagesAtIndexes'],
+        { pb, createPageListLoader: () => {} }
+      )
       const mutationError = ref('')
       const mutationSuccess = ref('')
       const selectedPendingIds = ref([])
@@ -261,12 +277,12 @@ regression(
         'rangeSelectInput',
         'parseRangeInput',
         'countProjectPages',
-        'listProjectPageWindow',
+        'listProjectPagesAtIndexes',
         'projectId',
         'mutationError',
         'mutationSuccess',
         'selectedPendingIds',
-        'pendingIdsInWindow',
+        'isPending',
         'getPbMessage',
         `${rangeBody}; return selectByRange`
       )(
@@ -275,135 +291,63 @@ regression(
         () => {},
         ref(input),
         adminPageList.parseRangeInput,
-        async () => {
-          if (countFails) throw new Error('count failed')
-          return rows.length
-        },
-        async (projectId, startIndex, endIndex) => {
-          windowCalls++
-          calls.push({ projectId, startIndex, endIndex })
-          return { items: rows.slice(startIndex, endIndex + 1), totalItems: rows.length }
-        },
+        countProjectPages,
+        listProjectPagesAtIndexes,
         'p1',
         mutationError,
         mutationSuccess,
         selectedPendingIds,
-        adminPageList.pendingIdsInWindow,
+        (row) => row.status === 'pending',
         (error) => error.message
       )
       await selectByRange()
-      return {
-        selected: selectedPendingIds.value,
-        calls,
-        windowCalls,
-        error: mutationError.value,
-        success: mutationSuccess.value
-      }
+      return { selected: selectedPendingIds.value, calls, error: mutationError.value }
     }
     assert.deepEqual((await runRange(dense, '2')).selected, [])
     assert.deepEqual((await runRange(dense, '3')).selected, ['c'])
     assert.deepEqual((await runRange(dense, '1,3')).selected, ['a', 'c'])
     assert.deepEqual((await runRange(dense, '2-3')).selected, ['c'])
-    assert.deepEqual((await runRange(dense, '3')).calls, [
-      { projectId: 'p1', startIndex: 2, endIndex: 2 }
-    ])
     assert.deepEqual((await runRange(gapped, '2')).selected, ['c'])
     assert.deepEqual((await runRange(gapped, '3')).selected, [])
     assert.deepEqual((await runRange(gapped, '2-3')).selected, ['c'])
     const failed = await runRange(dense, '2', { countFails: true })
     assert.equal(failed.error, 'count failed')
-    assert.equal(failed.windowCalls, 0)
+    assert.equal(failed.calls.length, 1)
     assert.deepEqual(failed.selected, [])
 
-    const serviceCalls = []
-    const fakePb = {
-      collection: () => ({
-        getList: async (page, perPage, options) => {
-          serviceCalls.push({ page, perPage, options })
-          return {
-            items: gapped.slice((page - 1) * perPage, page * perPage),
-            totalItems: gapped.length
-          }
-        }
-      })
-    }
-    const { countProjectPages, listProjectPageWindow } = evaluate(
-      'services/pagesService.js',
-      ['countProjectPages', 'listProjectPageWindow'],
-      {
-        pb: fakePb,
-        createPageListLoader: (client) => async (options) =>
-          client.collection('pages').getList(options.page, options.perPage, {
-            filter: options.filter,
-            sort: options.sort,
-            fields: options.fields,
-            requestKey: null
-          }),
-        PAGE_STATUS: { PENDING: 'pending' },
-        PROOFREADER_ACTIVE_STATUSES: [],
-        statusFilter: () => ''
-      }
-    )
-    assert.equal(await countProjectPages('p1'), 3)
-    const window = await listProjectPageWindow('p1', 1, 2)
-    assert.deepEqual(
-      window.items.map((row) => row.id),
-      ['c', 'e']
-    )
-    assert.deepEqual(serviceCalls[1], {
-      page: 1,
-      perPage: 100,
-      options: {
-        filter: 'project="p1"',
-        sort: 'page_number',
-        fields: 'id,status,page_number',
-        requestKey: null
-      }
-    })
-    const many = Array.from({ length: 250 }, (_, index) => ({
-      id: `row-${index}`,
+    const many = Array.from({ length: 20000 }, (_, index) => ({
+      id: `row-${index + 1}`,
       page_number: index + 1,
-      status: index % 2 === 0 ? 'pending' : 'approved'
+      status: [0, 49, 99, 100, 103, 19999].includes(index) ? 'pending' : 'approved'
     }))
-    const manyCalls = []
-    const manyPb = {
-      collection: () => ({
-        getList: async (page, perPage, options) => {
-          manyCalls.push({ page, perPage, options })
-          return {
-            items: many.slice((page - 1) * perPage, page * perPage),
-            totalItems: many.length
-          }
-        }
-      })
-    }
-    const { listProjectPageWindow: listManyWindow } = evaluate(
-      'services/pagesService.js',
-      ['listProjectPageWindow'],
+    const sparse = await runRange(many, '20000,2,1,1')
+    assert.deepEqual(sparse.selected, ['row-1', 'row-20000'])
+    assert.deepEqual(sparse.calls, [
       {
-        pb: manyPb,
-        createPageListLoader: (client) => async (options) =>
-          client.collection('pages').getList(options.page, options.perPage, {
-            filter: options.filter,
-            sort: options.sort,
-            fields: options.fields,
-            requestKey: null
-          }),
-        PAGE_STATUS: { PENDING: 'pending' },
-        PROOFREADER_ACTIVE_STATUSES: [],
-        statusFilter: () => ''
-      }
-    )
-    const spanning = await listManyWindow('p1', 95, 105)
+        page: 1,
+        perPage: 1,
+        options: { filter: 'project="p1"', fields: 'id', requestKey: null }
+      },
+      ...[1, 200].map((page) => ({
+        page,
+        perPage: 100,
+        options: {
+          filter: 'project="p1"',
+          sort: 'page_number,id',
+          fields: 'id,status',
+          skipTotal: true,
+          requestKey: null
+        }
+      }))
+    ])
+
+    // The first page also contains pending rows outside the requested range.
+    const spanning = await runRange(many, '105-95,100')
+    assert.deepEqual(spanning.selected, ['row-100', 'row-101', 'row-104'])
     assert.deepEqual(
-      spanning.items.map((row) => row.id),
-      many.slice(95, 106).map((row) => row.id)
+      spanning.calls.map(({ page }) => page),
+      [1, 1, 2]
     )
-    assert.deepEqual(
-      manyCalls.map((call) => call.page),
-      [1, 2]
-    )
-    assert.equal(manyCalls[0].perPage, 100)
 
     const pendingCalls = []
     const listAllProjectPages = async (_projectId, options) => {

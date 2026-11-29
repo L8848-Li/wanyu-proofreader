@@ -5,8 +5,7 @@ import {
   adminPageRouteQuery,
   normalizeAdminPageQuery,
   parseRangeInput,
-  pendingBatchFilter,
-  pendingIdsInWindow
+  pendingBatchFilter
 } from '@/lib/adminPageList'
 import { summarizePages } from '@/lib/workspaceInsights'
 import { PAGE_STATUS, PAGE_STATUS_LABELS } from '@/constants/pageStatus'
@@ -16,7 +15,7 @@ import {
   getAdminProjectPageStats,
   listAdminProjectPages,
   listAllProjectPages,
-  listProjectPageWindow,
+  listProjectPagesAtIndexes,
   reorderPendingPages
 } from '@/services/pagesService'
 import { getProjectQualitySummary, setPageQualityState } from '@/services/qualityStateService'
@@ -513,17 +512,15 @@ export function useProjectEntries(projectId, project, refreshLedger) {
     clearMutationFeedback()
     mutatingRows.value = true
     try {
-      // total 与窗口必须来自同一个权限过滤后的排序集合；不能从物理页号或异步 stats 推断。
+      // 位置以权限过滤后的项目全集为准，取到对应条目后再筛选待校对项。
       const total = await countProjectPages(projectId)
       const indexes = parseRangeInput(rangeSelectInput.value, total)
       if (!indexes.length) {
         mutationError.value = '范围格式无效，请输入如 1-33 或 1,3,5-8。'
         return
       }
-      const startIndex = indexes[0]
-      const endIndex = indexes[indexes.length - 1]
-      const window = await listProjectPageWindow(projectId, startIndex, endIndex)
-      const ids = pendingIdsInWindow(window.items || [], indexes, startIndex)
+      const rows = await listProjectPagesAtIndexes(projectId, indexes)
+      const ids = rows.filter(isPending).map((row) => row.id)
       selectedPendingIds.value = ids
       if (!ids.length) {
         mutationError.value = '该范围内没有可操作的待校对条目（仅待校对状态可选）。'
