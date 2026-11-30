@@ -19,6 +19,35 @@ export async function countPages(filter) {
   return Number(result.totalItems || 0)
 }
 
+export async function countProjectPages(projectId) {
+  return countPages(relationFilter('project', projectId))
+}
+
+export async function listProjectPagesAtIndexes(projectId, indexes) {
+  const pageSize = 100
+  const offsetsByPage = new Map()
+  for (const index of indexes) {
+    const page = Math.floor(index / pageSize) + 1
+    const offsets = offsetsByPage.get(page) ?? []
+    offsets.push(index % pageSize)
+    offsetsByPage.set(page, offsets)
+  }
+
+  const rows = []
+  for (const [page, offsets] of offsetsByPage) {
+    const { items } = await getPagedProjectPages(projectId, page, pageSize, {
+      sort: 'page_number,id',
+      fields: 'id,status',
+      skipTotal: true
+    })
+    for (const offset of offsets) {
+      const row = items[offset]
+      if (row) rows.push(row)
+    }
+  }
+  return rows
+}
+
 export async function listPendingProofreadTasks(page, perPage) {
   return listPagesWithFallback({
     page,

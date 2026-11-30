@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import {
   adminPageRouteQuery,
   normalizeAdminPageQuery,
-  parseRangeInput
+  parseRangeInput,
+  pendingBatchFilter
 } from '../src/lib/adminPageList.js'
 
 const options = {
@@ -170,4 +171,20 @@ test('detail route changes are applied during project initialization', () => {
     source.indexOf('async function loadProject()')
   )
   assert.match(mounted, /applyListQuery\(route\.query\)[\s\S]*Promise\.all\(\[loadPages\(\)/)
+})
+
+test('batch filter fetches only pending rows', () => {
+  assert.equal(pendingBatchFilter('p1'), 'project="p1" && status="pending"')
+})
+
+test('batch operations use pending-only and visible-position queries', () => {
+  const source = projectDetailSource()
+  assert.match(source, /async function pendingOperationRows\(\)/)
+  assert.match(source, /filter: pendingBatchFilter\(projectId\)/)
+  assert.match(source, /await countProjectPages\(projectId\)/)
+  assert.match(source, /await listProjectPagesAtIndexes\(projectId, indexes\)/)
+  assert.doesNotMatch(source, /async function operationRows\(\)/)
+  assert.doesNotMatch(source, /pageStats\.value\?\.total/)
+  const moves = source.match(/pending = await pendingOperationRows\(\)/g) || []
+  assert.equal(moves.length, 2)
 })

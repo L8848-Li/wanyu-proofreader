@@ -13,6 +13,7 @@ import * as localAccountData from '../src/lib/localAccountData.js'
 import { adminRouteKey } from '../src/lib/adminRouteKey.js'
 import * as taskDraft from '../src/lib/taskDraft.js'
 import * as taskLeaseLib from '../src/lib/taskLease.js'
+import * as adminPageList from '../src/lib/adminPageList.js'
 import * as normalizationDraft from '../src/lib/normalizationDraft.js'
 
 const regression = (name, run) => test(name, { timeout: 5000 }, run)
@@ -224,6 +225,171 @@ function verificationFixture(overrides = {}) {
   )
   return { api, props, calls }
 }
+
+regression(
+  'batch selection keeps pending-only fetches and visible sorted-position semantics',
+  async () => {
+    const source = readFileSync(
+      new URL('../src/composables/project/useProjectEntries.js', import.meta.url),
+      'utf8'
+    )
+    const dense = [
+      { id: 'a', page_number: 1, status: 'pending' },
+      { id: 'b', page_number: 2, status: 'approved' },
+      { id: 'c', page_number: 3, status: 'pending' },
+      { id: 'd', page_number: 4, status: 'claimed' }
+    ]
+    const gapped = [
+      { id: 'a', page_number: 1, status: 'pending' },
+      { id: 'c', page_number: 3, status: 'pending' },
+      { id: 'e', page_number: 5, status: 'approved' }
+    ]
+    const rangeBody = source.slice(
+      source.indexOf('  async function selectByRange()'),
+      source.indexOf('  async function applyPendingOrderByIds')
+    )
+    const runRange = async (rows, input, { countFails = false } = {}) => {
+      const calls = []
+      const pb = {
+        collection: () => ({
+          getList: async (page, perPage, options) => {
+            calls.push({ page, perPage, options })
+            if (countFails) throw new Error('count failed')
+            return {
+              items: rows.slice((page - 1) * perPage, page * perPage),
+              totalItems: options.skipTotal ? -1 : rows.length
+            }
+          }
+        })
+      }
+      const { countProjectPages, listProjectPagesAtIndexes } = evaluate(
+        'services/pagesService.js',
+        ['countProjectPages', 'listProjectPagesAtIndexes'],
+        { pb, createPageListLoader: () => {} }
+      )
+      const mutationError = ref('')
+      const mutationSuccess = ref('')
+      const selectedPendingIds = ref([])
+      const selectByRange = new Function(
+        'mutatingRows',
+        'importJob',
+        'clearMutationFeedback',
+        'rangeSelectInput',
+        'parseRangeInput',
+        'countProjectPages',
+        'listProjectPagesAtIndexes',
+        'projectId',
+        'mutationError',
+        'mutationSuccess',
+        'selectedPendingIds',
+        'isPending',
+        'getPbMessage',
+        `${rangeBody}; return selectByRange`
+      )(
+        ref(false),
+        ref(''),
+        () => {},
+        ref(input),
+        adminPageList.parseRangeInput,
+        countProjectPages,
+        listProjectPagesAtIndexes,
+        'p1',
+        mutationError,
+        mutationSuccess,
+        selectedPendingIds,
+        (row) => row.status === 'pending',
+        (error) => error.message
+      )
+      await selectByRange()
+      return { selected: selectedPendingIds.value, calls, error: mutationError.value }
+    }
+    assert.deepEqual((await runRange(dense, '2')).selected, [])
+    assert.deepEqual((await runRange(dense, '3')).selected, ['c'])
+    assert.deepEqual((await runRange(dense, '1,3')).selected, ['a', 'c'])
+    assert.deepEqual((await runRange(dense, '2-3')).selected, ['c'])
+    assert.deepEqual((await runRange(gapped, '2')).selected, ['c'])
+    assert.deepEqual((await runRange(gapped, '3')).selected, [])
+    assert.deepEqual((await runRange(gapped, '2-3')).selected, ['c'])
+    const failed = await runRange(dense, '2', { countFails: true })
+    assert.equal(failed.error, 'count failed')
+    assert.equal(failed.calls.length, 1)
+    assert.deepEqual(failed.selected, [])
+
+    const many = Array.from({ length: 20000 }, (_, index) => ({
+      id: `row-${index + 1}`,
+      page_number: index + 1,
+      status: [0, 49, 99, 100, 103, 19999].includes(index) ? 'pending' : 'approved'
+    }))
+    const sparse = await runRange(many, '20000,2,1,1')
+    assert.deepEqual(sparse.selected, ['row-1', 'row-20000'])
+    assert.deepEqual(sparse.calls, [
+      {
+        page: 1,
+        perPage: 1,
+        options: { filter: 'project="p1"', fields: 'id', requestKey: null }
+      },
+      ...[1, 200].map((page) => ({
+        page,
+        perPage: 100,
+        options: {
+          filter: 'project="p1"',
+          sort: 'page_number,id',
+          fields: 'id,status',
+          skipTotal: true,
+          requestKey: null
+        }
+      }))
+    ])
+
+    // The first page also contains pending rows outside the requested range.
+    const spanning = await runRange(many, '105-95,100')
+    assert.deepEqual(spanning.selected, ['row-100', 'row-101', 'row-104'])
+    assert.deepEqual(
+      spanning.calls.map(({ page }) => page),
+      [1, 1, 2]
+    )
+
+    const pendingCalls = []
+    const listAllProjectPages = async (_projectId, options) => {
+      pendingCalls.push(options)
+      return dense.filter((row) => row.status === 'pending')
+    }
+    const pendingBody = source.slice(
+      source.indexOf('  async function pendingOperationRows()'),
+      source.indexOf('  async function loadQualitySummary')
+    )
+    const toggleBody = source.slice(
+      source.indexOf('  async function toggleSelectAllPending()'),
+      source.indexOf('  function canMoveUp')
+    )
+    const selectedAll = ref([])
+    const toggleSelectAllPending = new Function(
+      'mutatingRows',
+      'importJob',
+      'allPendingSelected',
+      'selectedPendingIds',
+      'listAllProjectPages',
+      'projectId',
+      'pendingBatchFilter',
+      'getPbMessage',
+      'mutationError',
+      `${pendingBody}\n${toggleBody}; return toggleSelectAllPending`
+    )(
+      ref(false),
+      ref(''),
+      ref(false),
+      selectedAll,
+      listAllProjectPages,
+      'p1',
+      adminPageList.pendingBatchFilter,
+      (error) => error.message,
+      ref('')
+    )
+    await toggleSelectAllPending()
+    assert.deepEqual(selectedAll.value, ['a', 'c'])
+    assert.equal(pendingCalls[0].filter, 'project="p1" && status="pending"')
+  }
+)
 
 regression(
   'verification read backs off through consecutive conflicts and remains bounded',

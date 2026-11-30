@@ -77,3 +77,7 @@ export function adminPageRouteQuery(state) {
   if (state.perPage !== 25) query.perPage = String(state.perPage)
   return query
 }
+
+export function pendingBatchFilter(projectId) {
+  return `project="${projectId}" && status="pending"`
+}
