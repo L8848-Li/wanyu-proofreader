@@ -21,9 +21,19 @@
     >
       下一页
     </button>
+    <PageJump
+      v-if="totalPages > 2"
+      :page="page"
+      :total-pages="totalPages"
+      :busy="busy"
+      :label="`${label}目标页码`"
+      :button-class="buttonClass"
+      @change="$emit('change', $event)"
+    />
   </nav>
 </template>
 <script setup>
+import PageJump from './PageJump.vue'
 defineProps({
   page: { type: Number, required: true },
   totalPages: { type: Number, default: 0 },

@@ -259,8 +259,8 @@ export function useProjectPdf(page) {
     pdfLoading.value = true
     displayedImagePage = 0
     assetRegion.value = null
-    pageImage.value = null
-    pdfUrl.value = null
+    // The workspace masks the old image while authorizing the requested page.
+    // Keep the viewer mounted so its fullscreen element and reading controls survive.
     const options = {
       headers: { Authorization: pb.authStore.token },
       signal: controller.signal,

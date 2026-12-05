@@ -66,6 +66,12 @@
                 @click="previewPage++"
                 >下一页</AppButton
               >
+              <PageJump
+                :page="previewPage"
+                :total-pages="previewPageCount"
+                label="目标物理页码"
+                @change="previewPage = $event"
+              />
             </div>
           </template>
         </PdfSinglePageViewer>
@@ -148,6 +154,7 @@
 </template>
 
 <script setup>
+import PageJump from '@/components/PageJump.vue'
 import AppButton from '@/components/AppButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import PdfSinglePageViewer from '@/components/editor/PdfSinglePageViewer.vue'

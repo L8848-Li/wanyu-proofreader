@@ -283,7 +283,7 @@ async function main() {
       assert.deepEqual(errors, [], `${name}: no browser exceptions`)
       item.pass = true
     } catch (error) {
-      item.failure = error.message
+      item.failure = error.stack || error.message
     } finally {
       await page
         .screenshot({ path: path.join(output, `${name}.png`), fullPage: true })
@@ -600,6 +600,12 @@ async function main() {
     await scenario(
       'page-image-navigation-focus',
       async (page, _barrier, images) => {
+        const waitForFocus = async (control) => {
+          await page.waitForFunction(
+            (el) => document.activeElement === el,
+            await control.elementHandle()
+          )
+        }
         const local = page.getByRole('button', { name: '本条局部' })
         const next = page.getByRole('button', { name: '下一页原文' })
         const pageNumber = page.getByRole('spinbutton', { name: 'PDF 页码' })
@@ -608,48 +614,80 @@ async function main() {
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
 
         await page.getByRole('button', { name: '整页', exact: true }).press('Enter')
+        await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
         await page.getByRole('img', { name: '原文页面', exact: true }).waitFor()
         await local.press('Enter')
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
         assert.equal(await pageNumber.inputValue(), '5')
-        assert.equal(await local.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(local)
 
         await next.press('Enter')
+        await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
         await page.getByRole('img', { name: '原文页面', exact: true }).waitFor()
         assert.equal(await pageNumber.inputValue(), '6')
-        assert.equal(await pageNumber.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(pageNumber)
 
         // The range selector is before page navigation in tab order.
         for (let step = 0; step < 3; step++) await page.keyboard.press('Shift+Tab')
-        assert.equal(await local.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(local)
         await page.keyboard.press('Enter')
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
         assert.equal(await pageNumber.inputValue(), '5')
-        assert.equal(await local.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(local)
 
         images.holdNextPage()
         await pageNumber.fill('6')
         await pageNumber.press('Enter')
         await page.getByText('正在加载原文…', { exact: true }).waitFor()
         await page.getByText('PDF 第 6 页', { exact: true }).waitFor()
-        assert.equal(await source.evaluate((el) => el === document.activeElement), true)
-        assert.equal(await page.locator('.pdf-page-image').count(), 0)
+        await waitForFocus(source)
+        assert.equal(await page.locator('.pdf-viewer[inert] .pdf-page-image').count(), 1)
+        assert.equal(
+          await page.locator('.pdf-viewer').evaluate((el) => getComputedStyle(el).opacity),
+          '0'
+        )
         await field.focus()
         images.release()
+        await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
         await page.getByRole('img', { name: '原文页面', exact: true }).waitFor()
-        assert.equal(await field.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(field)
 
         await local.press('Enter')
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
-        assert.equal(await local.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(local)
 
         await pageNumber.press('ArrowUp')
+        await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
         await page.getByRole('img', { name: '原文页面', exact: true }).waitFor()
         assert.equal(await pageNumber.inputValue(), '6')
-        assert.equal(await pageNumber.evaluate((el) => el === document.activeElement), true)
+        await waitForFocus(pageNumber)
 
         await local.press('Enter')
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()
+        await page.getByRole('button', { name: '整页', exact: true }).click()
+        await page.locator('.pdf-display-options > summary').click()
+        await page.getByRole('button', { name: '旋转 90°' }).click()
+        await page.getByRole('button', { name: '全屏', exact: true }).click()
+        for (let i = 0; i < 2; i++)
+          await page.getByRole('button', { name: '放大', exact: true }).click()
+        for (const label of ['下一页原文', '上一页原文']) {
+          await page.getByRole('button', { name: label }).click()
+          await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
+          assert.equal(
+            await page.getByRole('spinbutton', { name: '原文缩放百分比' }).inputValue(),
+            '150'
+          )
+          assert.equal(
+            await page.locator('.pdf-viewer').evaluate((el) => el === document.fullscreenElement),
+            true
+          )
+          assert.match(
+            await page.locator('.pdf-page-image').getAttribute('style'),
+            /rotate\(90deg\)/
+          )
+        }
+        await page.getByRole('button', { name: '适合宽度' }).click()
+        assert.match(await page.locator('.pdf-page-image').getAttribute('style'), /rotate\(90deg\)/)
       },
       false,
       configurePageImages

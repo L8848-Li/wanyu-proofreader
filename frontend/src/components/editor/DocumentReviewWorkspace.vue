@@ -515,9 +515,12 @@ function navigatePdfPage(number, controlName) {
   // On the same page, the source view updates in place without moving focus.
   if (target === currentPdfPage.value) return
   const control = pdfNavigationControls[controlName]?.value
+  // Physical page navigation opens the whole page. The local-source control
+  // explicitly returns to the fitted crop.
+  if (controlName !== 'localSource') preferLocalSource.value = false
   currentPdfPage.value = target
   if (control && document.activeElement === control) {
-    // Loading a different page image detaches the viewer and its toolbar.
+    // Pending authorization temporarily makes the viewer and its toolbar inert.
     pendingPdfFocus = { controlName, entryId: props.page?.id }
     sourcePanel.value?.focus({ preventScroll: true })
   }

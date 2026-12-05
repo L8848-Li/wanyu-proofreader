@@ -49,7 +49,7 @@ function fixture(t) {
   const state = scope.run(() =>
     new Function(
       ...Object.keys(bindings),
-      `${script}\nreturn { viewerRef, wrapRef, error, fullscreenError, zoom, rotation, isFullscreen, toggleFullscreen, syncFullscreenState }`
+      `${script}\nreturn { viewerRef, wrapRef, error, fullscreenError, zoom, rotation, isFullscreen, toggleFullscreen, syncFullscreenState, resetView, startPan, movePan, endPan, canPan, resizeStage }`
     )(...Object.values(bindings))
   )
   const viewer = {}
@@ -139,4 +139,74 @@ test('a late rejection from the previous source cannot restore its notice', asyn
   await pending
   assert.equal(ui.fullscreenError.value, '')
   assert.equal(ui.error.value, '')
+})
+
+test('image page replacement retains the fullscreen viewer, zoom and rotation', async (t) => {
+  const ui = fixture(t)
+  ui.document.fullscreenElement = ui.viewerRef.value
+  ui.syncFullscreenState()
+  ui.zoom.value = 1.5
+  ui.rotation.value = 90
+  for (const page of [2, 1]) {
+    ui.props.src = 'blob:page-' + page
+    ui.props.pageImage = { width: 100, height: 200 }
+    ui.props.pageNumber = page
+    await nextTick()
+    assert.equal(ui.isFullscreen.value, true)
+    assert.equal(ui.zoom.value, 1.5)
+    assert.equal(ui.rotation.value, 90)
+  }
+  await ui.resetView()
+  assert.equal(ui.zoom.value, 1)
+  assert.equal(ui.rotation.value, 90)
+})
+
+test('only a primary mouse drag on an overflowing page pans it', async (t) => {
+  const ui = fixture(t)
+  const wrap = {
+    clientWidth: 116,
+    clientHeight: 116,
+    scrollTop: 50,
+    scrollLeft: 60,
+    focus() {},
+    setPointerCapture() {},
+    hasPointerCapture: () => true,
+    releasePointerCapture() {}
+  }
+  ui.wrapRef.value = wrap
+  ui.props.pageImage = { width: 100, height: 250 }
+  ui.props.src = 'blob:page'
+  await nextTick()
+  await nextTick()
+  const event = {
+    currentTarget: wrap,
+    target: {},
+    button: 0,
+    pointerId: 1,
+    clientX: 100,
+    clientY: 100,
+    preventDefault() {}
+  }
+  for (const type of ['touch', 'pen', 'mouse']) {
+    ui.startPan({ ...event, pointerType: type })
+    ui.movePan({ ...event, clientX: 75, clientY: 80 })
+    assert.equal(wrap.scrollTop, type === 'mouse' ? 70 : 50)
+    assert.equal(wrap.scrollLeft, type === 'mouse' ? 85 : 60)
+    ui.endPan(event)
+  }
+  ui.movePan({ ...event, clientX: 20, clientY: 20 })
+  assert.equal(wrap.scrollLeft, 85)
+})
+
+test('height-only viewport changes update panning even when the fitted page dimensions stay equal', (t) => {
+  const ui = fixture(t)
+  ui.wrapRef.value = { clientWidth: 116, clientHeight: 216 }
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, false)
+  ui.wrapRef.value.clientHeight = 150
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, true)
+  ui.wrapRef.value.clientHeight = 240
+  ui.resizeStage(100, 200, null)
+  assert.equal(ui.canPan.value, false)
 })

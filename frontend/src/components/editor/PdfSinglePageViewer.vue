@@ -101,6 +101,12 @@
       role="region"
       tabindex="0"
       aria-label="PDF 原文"
+      :class="{ 'pdf-scroll--pannable': canPan, 'pdf-scroll--dragging': panStart }"
+      @pointerdown="startPan"
+      @pointermove="movePan"
+      @pointerup="endPan"
+      @pointercancel="endPan"
+      @lostpointercapture="endPan"
       @wheel="zoomWithWheel"
       @gesturestart="startTrackpadGesture"
       @gesturechange="updateTrackpadGesture"
@@ -123,6 +129,7 @@
         <img
           v-if="pageImage"
           class="pdf-page-image"
+          draggable="false"
           :src="src"
           :width="pageImage.width"
           :height="pageImage.height"
@@ -223,6 +230,7 @@ const regionIdentity = computed(() => {
 const totalPages = ref(0)
 const canvasCssWidth = ref(1)
 const canvasCssHeight = ref(1)
+const canPan = ref(false)
 const isFullscreen = ref(false)
 
 let pdfDocTask = null
@@ -301,9 +309,11 @@ watch(
 watch([() => props.pageNumber, regionIdentity], async ([, currentRegion], [, previousRegion]) => {
   hasCanvasPage.value = false
   if (currentRegion !== previousRegion) {
-    zoom.value = 1
-    zoomDraft.value = null
-    if (currentRegion) rotation.value = 0
+    if (currentRegion) {
+      zoom.value = 1
+      zoomDraft.value = null
+      rotation.value = 0
+    }
     if (wrapRef.value) {
       wrapRef.value.scrollTop = 0
       wrapRef.value.scrollLeft = 0
@@ -562,6 +572,9 @@ function readAnchor(clientX, clientY) {
 }
 
 function resizeStage(width, height, anchor) {
+  // A height-only resize can add or remove overflow without resizing the page.
+  const wrap = wrapRef.value
+  canPan.value = Boolean(wrap && (width > wrap.clientWidth - 16 || height > wrap.clientHeight - 16))
   if (anchor === null) pendingAnchor = null
   if (width === canvasCssWidth.value && height === canvasCssHeight.value) return
   pendingAnchor = anchor === undefined ? pendingAnchor || readAnchor() : anchor
@@ -669,9 +682,38 @@ function updateTouchPinch(event) {
   setZoom((touchPinch.zoom * geometry.distance) / touchPinch.distance, geometry.x, geometry.y)
 }
 
+const panStart = ref(null)
+function startPan(event) {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !canPan.value) return
+  const wrap = event.currentTarget
+  if (event.target === wrap) return // Leave native scrollbar dragging to the browser.
+  event.preventDefault()
+  wrap.focus({ preventScroll: true })
+  wrap.setPointerCapture(event.pointerId)
+  panStart.value = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    left: wrap.scrollLeft,
+    top: wrap.scrollTop
+  }
+}
+function movePan(event) {
+  const start = panStart.value
+  if (start?.id !== event.pointerId) return
+  event.currentTarget.scrollLeft = start.left + start.x - event.clientX
+  event.currentTarget.scrollTop = start.top + start.y - event.clientY
+}
+function endPan(event) {
+  if (panStart.value?.id !== event.pointerId) return
+  panStart.value = null
+  if (event.currentTarget.hasPointerCapture(event.pointerId))
+    event.currentTarget.releasePointerCapture(event.pointerId)
+}
+
 async function resetView() {
   zoom.value = 1
-  rotation.value = 0
+  zoomDraft.value = null
   if (wrapRef.value) {
     wrapRef.value.scrollTop = 0
     wrapRef.value.scrollLeft = 0
@@ -915,6 +957,14 @@ onBeforeUnmount(async () => {
   overflow-anchor: none;
   padding: 8px;
   touch-action: pan-x pan-y;
+}
+
+.pdf-scroll--pannable .pdf-canvas-stage {
+  cursor: grab;
+}
+.pdf-scroll--dragging,
+.pdf-scroll--dragging .pdf-canvas-stage {
+  cursor: grabbing;
 }
 
 .pdf-canvas-stage {
