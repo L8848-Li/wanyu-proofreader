@@ -19,6 +19,7 @@
       :aria-current="active === 'managed' ? 'page' : undefined"
       >项目管理</RouterLink
     >
+    <RouterLink to="/learn/first-project">新手校对练习</RouterLink>
   </nav>
 </template>
 <script setup>

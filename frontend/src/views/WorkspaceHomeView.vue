@@ -211,6 +211,7 @@
         </p>
       </section>
       <div class="workbench-shortcuts">
+        <RouterLink to="/learn/first-project">新手校对练习<AppIcon name="arrow" /></RouterLink>
         <RouterLink v-if="auth.hasProofreadingProjects || !canManage" to="/tasks/problems"
           >问题与草稿<AppIcon name="arrow"
         /></RouterLink>

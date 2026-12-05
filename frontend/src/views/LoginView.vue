@@ -79,6 +79,9 @@
       </form>
 
       <p class="text-center mt-4">
+        <RouterLink to="/learn/first-project">免登录体验新手校对练习</RouterLink>
+      </p>
+      <p class="text-center mt-4">
         <RouterLink to="/account/recover">忘记密码／恢复账号</RouterLink>
       </p>
       <p class="text-center mt-4 text-sm text-muted">

@@ -23,6 +23,7 @@ const PAGE_TITLES = {
   MyProblems: '我的问题与草稿',
   ProofreaderProfile: '个人中心',
   ProofreadEditor: '校对任务',
+  FirstProjectPractice: '新手校对练习',
   ProjectDiscovery: '项目'
 }
 

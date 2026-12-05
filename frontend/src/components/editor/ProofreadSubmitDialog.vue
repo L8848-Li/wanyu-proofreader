@@ -12,18 +12,25 @@
     </p>
     <p v-else>本条没有修改字段。请确认每个字段均已对照来源 PDF，空白字段也已核对。</p>
     <label class="form-label"
-      ><input v-model="sourceChecked" type="checkbox" /> 我已逐字段对照本条来源 PDF</label
+      ><input v-model="sourceChecked" type="checkbox" />
+      {{ practice ? '我已逐字段对照本页原文' : '我已逐字段对照本条来源 PDF' }}</label
     >
     <p class="text-sm text-muted">
       这是本次校对的完整核对声明；机器提示及操作记录不作为独立来源参照。
     </p>
-    <p class="alert alert-error confirmation-dialog__irreversible" role="alert">
+    <p v-if="!practice" class="alert alert-error confirmation-dialog__irreversible" role="alert">
       {{ irreversibleSubmitNotice }}
     </p>
     <p class="text-sm text-muted">
       字写错了改文字字段，记音不对改读音字段。这两类都要在确认前改完。
     </p>
-    <p class="text-sm text-muted">确认后，系统会自动流转并尝试领取本项目下一条。</p>
+    <p class="text-sm text-muted">
+      {{
+        practice
+          ? '确认后可回看本条练习，也可以从头重练。'
+          : '确认后，系统会自动流转并尝试领取本项目下一条。'
+      }}
+    </p>
     <p v-if="saveError" class="alert alert-error" role="alert" data-submit-error>
       {{ saveError }} 输入已保留；可以继续检查或再次确认提交。
     </p>
@@ -35,7 +42,7 @@
         type="button"
         class="btn btn-success"
         autofocus
-        :disabled="saving || leaseLost || !leaseToken || !sourceChecked"
+        :disabled="saving || (!practice && (leaseLost || !leaseToken)) || !sourceChecked"
         @click="emit('submit')"
       >
         {{ saving ? '正在提交…' : '确认提交' }}
@@ -47,6 +54,7 @@
 import { ref } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 defineProps({
+  practice: Boolean,
   reviewingSubmission: Boolean,
   pageNumber: [String, Number],
   changedFields: { type: Array, default: () => [] },

@@ -47,6 +47,8 @@ LABEL org.opencontainers.image.revision="${COMMIT}" \
       org.opencontainers.image.version="${VERSION}"
 
 RUN apk add --no-cache ca-certificates curl poppler-utils libwebp-tools \
+  'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+  'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
   && addgroup -g 10001 fangji \
   && adduser -D -u 10001 -G fangji fangji \
   && mkdir -p /pb/pb_data \

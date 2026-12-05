@@ -159,6 +159,11 @@ const routes = [
     ]
   },
   {
+    path: '/learn/first-project',
+    name: 'FirstProjectPractice',
+    component: () => import('@/views/FirstProjectPracticeView.vue')
+  },
+  {
     path: '/projects',
     name: 'ProjectDiscovery',
     component: () => import('@/views/ProjectDiscoveryView.vue'),
