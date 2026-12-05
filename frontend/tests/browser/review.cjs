@@ -53,7 +53,7 @@ function waitForFindingPresentation(page, id, presented) {
     await page.locator('.ipa-key').first().waitFor({ state: 'attached', timeout: 3000 })
     await openTray(page)
     if (admin) await page.getByRole('button', { name: '全部字段 3', exact: true }).click()
-    await page.locator('.panel-loading').waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !document.querySelector('.panel-loading'))
     if ((await page.locator('.pdf-page-label').innerText()) !== '第 5 / 10 页')
       throw Error('Restricted PDF source page mapping')
     const source = await page.locator('.source-panel').boundingBox(),
@@ -363,7 +363,7 @@ function waitForFindingPresentation(page, id, presented) {
       await page.evaluate(() => localStorage.clear())
       await page.goto(base + '/tests/fixtures/review.html' + (admin ? '?admin' : ''))
       await page.locator('.ipa-key').first().waitFor({ state: 'attached' })
-      await page.locator('.panel-loading').waitFor({ state: 'hidden' })
+      await page.waitForFunction(() => !document.querySelector('.panel-loading'))
       await openTray(page)
       if (mobile) {
         await openTray(page)
