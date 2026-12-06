@@ -10,17 +10,19 @@ export function createPageImageCache({ fetcher = fetch, urls = URL, now = Date.n
     entries.clear()
     pending.clear()
   }
-  async function load(base, number, options) {
+  async function load(base, number, options, { cachedOnly = false } = {}) {
     const current = generation
     const response = await fetcher(`${base}/images/${number}/descriptor`, options)
     if (!response.ok) throw Object.assign(new Error('页面图片不可用'), { status: response.status })
     const { sourceRegion = null, ...descriptor } = await response.json()
+    options?.signal?.throwIfAborted()
     if (current !== generation) throw new DOMException('预览已切换', 'AbortError')
+    const expires = Date.parse(descriptor.expiresAt)
     if (
       !descriptor.assetId ||
       !descriptor.url ||
-      !Number.isFinite(Date.parse(descriptor.expiresAt)) ||
-      Date.parse(descriptor.expiresAt) <= now() ||
+      !Number.isFinite(expires) ||
+      expires <= now() ||
       !Number.isInteger(descriptor.width) ||
       !Number.isInteger(descriptor.height) ||
       descriptor.width < 1 ||
@@ -35,8 +37,11 @@ export function createPageImageCache({ fetcher = fetch, urls = URL, now = Date.n
     if (assetURL.origin !== expected.origin || assetURL.pathname !== expected.pathname)
       throw new Error('页面图片地址无效')
     const previous = entries.get(number)
-    if (previous?.assetId === descriptor.assetId && previous.expires > now())
+    if (previous?.assetId === descriptor.assetId && previous.expires > now()) {
+      previous.expires = expires
       return { image: previous, sourceRegion }
+    }
+    if (cachedOnly) return null
     const shared = pending.get(number)
     if (shared?.assetId === descriptor.assetId) return { image: await shared.promise, sourceRegion }
     const promise = (async () => {
@@ -45,14 +50,15 @@ export function createPageImageCache({ fetcher = fetch, urls = URL, now = Date.n
       if (!asset.headers.get('content-type')?.startsWith('image/webp'))
         throw new Error('页面图片加载失败')
       const blob = await asset.blob()
+      options?.signal?.throwIfAborted()
       if (current !== generation) throw new DOMException('预览已切换', 'AbortError')
-      if (Date.parse(descriptor.expiresAt) <= now()) throw new Error('页面图片链接已过期')
+      if (expires <= now()) throw new Error('页面图片链接已过期')
       const old = entries.get(number)
       if (old) urls.revokeObjectURL(old.url)
       const entry = {
         ...descriptor,
         url: urls.createObjectURL(blob),
-        expires: Date.parse(descriptor.expiresAt)
+        expires
       }
       entries.set(number, entry)
       return entry

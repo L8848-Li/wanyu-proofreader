@@ -263,8 +263,9 @@ func TestPDFDescriptorWindowAndIdentity(t *testing.T) {
 	file.Set("page_count", 10)
 	now := time.Date(2026, 9, 10, 0, 1, 0, 0, time.UTC)
 	first := describePDF(file, 2, 3, now)
-	if first.Key != describePDF(file, 2, 3, now.Add(time.Minute)).Key {
-		t.Fatal("same window not reusable")
+	renewed := describePDF(file, 2, 3, now.Add(time.Minute))
+	if renewed.Key != first.Key || !renewed.ExpiresAt.Equal(first.ExpiresAt.Add(time.Minute)) {
+		t.Fatal("early renewal must extend authorization for the same asset")
 	}
 	if describePDF(file, 3, 4, now).Key == first.Key {
 		t.Fatal("different page ranges must not share an asset")
@@ -277,7 +278,7 @@ func TestPDFDescriptorWindowAndIdentity(t *testing.T) {
 	if describePDF(file, 2, 3, now).Key == first.Key {
 		t.Fatal("source replacement must invalidate the shared asset")
 	}
-	if !first.ExpiresAt.Equal(now.Truncate(pdfPreviewTTL).Add(pdfPreviewTTL)) {
+	if !first.ExpiresAt.Equal(now.Add(pdfPreviewTTL)) {
 		t.Fatal("wrong window expiry")
 	}
 }

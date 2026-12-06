@@ -232,10 +232,15 @@ func (s *importService) taskPageImage(c *core.RequestEvent) error {
 	}
 	c.Response.Header().Set("Cache-Control", "private, no-store")
 	c.Response.Header().Set("X-Content-Type-Options", "nosniff")
-	expiry := time.Now().UTC().Truncate(pdfPreviewTTL).Add(pdfPreviewTTL)
-	key := imageWindowKey(file, c.Auth.Id, n, expiry)
-	if c.Request.PathValue("kind") == "asset" && (c.Request.URL.Query().Get("key") != key || c.Request.URL.Query().Get("expires") != strconv.FormatInt(expiry.Unix(), 10)) {
-		return apis.NewForbiddenError("页面图片链接已过期，请重新加载。", nil)
+	kind := c.Request.PathValue("kind")
+	expiry := pdfPreviewExpiry(started)
+	if kind == "asset" {
+		query := c.Request.URL.Query()
+		seconds, err := strconv.ParseInt(query.Get("expires"), 10, 64)
+		if err != nil || seconds <= started.Unix() || seconds > expiry.Unix() ||
+			query.Get("key") != imageWindowKey(file, c.Auth.Id, n, time.Unix(seconds, 0).UTC()) {
+			return apis.NewForbiddenError("页面图片链接已过期，请重新加载。", nil)
+		}
 	}
 	pdfCacheMu.Lock()
 	path, meta, ok := lookupPageImage(s.pdfCacheDir(), file, n, time.Now())
@@ -245,13 +250,14 @@ func (s *importService) taskPageImage(c *core.RequestEvent) error {
 		return apis.NewNotFoundError("页面图片尚未就绪，请使用 PDF 预览。", nil)
 	}
 	touchPDFPages(filepath.Dir(path), time.Now())
-	if c.Request.PathValue("kind") == "descriptor" {
+	if kind == "descriptor" {
 		pdfCacheMu.Unlock()
+		key := imageWindowKey(file, c.Auth.Id, n, expiry)
 		url := fmt.Sprintf("/api/fangji/pages/%s/images/%d/asset?key=%s&expires=%d", c.Request.PathValue("pageId"), n, key, expiry.Unix())
 		assetKey := pdfCacheKey(imageSourceKey(file), strconv.Itoa(n))
 		return c.JSON(http.StatusOK, pageImageDescriptor{SourceRegion: s.taskSourceRegion(c, file, n, assetKey), pageImageMeta: meta, AssetID: assetKey, URL: url, ExpiresAt: expiry})
 	}
-	if c.Request.PathValue("kind") != "asset" {
+	if kind != "asset" {
 		pdfCacheMu.Unlock()
 		return apis.NewNotFoundError("页面图片不存在。", nil)
 	}

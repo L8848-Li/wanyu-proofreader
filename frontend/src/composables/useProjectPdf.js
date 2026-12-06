@@ -6,6 +6,7 @@ import { missingPdfPageNotice } from '@/lib/proofreadNotices'
 import pb from '@/lib/pocketbase'
 
 const MAX_TIMER_DELAY = 2 ** 31 - 1
+const PREVIEW_RENEWAL_LEAD = 30_000
 
 export function useProjectPdf(page) {
   const pdfError = ref('')
@@ -47,6 +48,7 @@ export function useProjectPdf(page) {
   const localPdfPage = computed(() => currentPdfPage.value - firstPage.value + 1)
 
   function discardPreview() {
+    clearTimeout(expiryTimer)
     cache.clear()
     imageCache.clear()
     displayedExpiry = 0
@@ -63,7 +65,6 @@ export function useProjectPdf(page) {
     generation++
     controller?.abort()
     imageGeneration++
-    clearTimeout(expiryTimer)
     discardPreview()
     pdfError.value = ''
     pdfLoading.value = false
@@ -79,6 +80,18 @@ export function useProjectPdf(page) {
     totalPdfPages.value = descriptor.total
     currentPdfPage.value = clampPdfPage(number)
   }
+  async function fetchPreview(url, options) {
+    const response = await fetch(url, options)
+    if (response.ok) return response
+    const body = await response.json().catch(() => ({}))
+    throw Object.assign(new Error(body.message || '加载任务 PDF 失败'), {
+      status: response.status
+    })
+  }
+  async function readPdfDescriptor(base, options) {
+    const response = await fetchPreview(`${base}/pdf/descriptor`, options)
+    return assertValidDescriptor(await response.json())
+  }
   async function resolveProjectPdf(forcePdf = false) {
     const pageId = page.value?.id
     if (!pageId) {
@@ -89,7 +102,6 @@ export function useProjectPdf(page) {
     const isCurrent = () => request === generation && page.value?.id === pageId
     controller?.abort()
     controller = new AbortController()
-    const signal = controller.signal
     const userId = currentUser
     pdfLoading.value = true
     pdfError.value = ''
@@ -103,14 +115,9 @@ export function useProjectPdf(page) {
       imageCache.clear()
     }
     try {
-      const base = pb.buildURL(`/api/fangji/pages/${encodeURIComponent(pageId)}/pdf`)
-      const options = { headers: { Authorization: pb.authStore.token }, signal, cache: 'no-store' }
-      const info = await fetch(`${base}/descriptor`, options)
-      if (!info.ok) {
-        const body = await info.json().catch(() => ({}))
-        throw new Error(body.message || '加载任务 PDF 失败')
-      }
-      let descriptor = assertValidDescriptor(await info.json())
+      const base = taskPreviewBase()
+      const options = previewRequestOptions()
+      let descriptor = await readPdfDescriptor(base, options)
       if (!isCurrent()) return
       if (previewKey && previewKey !== descriptor.key) discardPreview()
       const descriptorRegion = matchingSourceRegion(
@@ -124,8 +131,7 @@ export function useProjectPdf(page) {
       let shown = openEntryRegion ? descriptor.start : previousPage
       if (!forcePdf) {
         try {
-          const imagesBase = base.replace(/\/pdf$/, '')
-          let result = await imageCache.load(imagesBase, shown, options)
+          let result = await imageCache.load(base, shown, options)
           if (!isCurrent()) return
           const region =
             shown === descriptor.start
@@ -133,7 +139,7 @@ export function useProjectPdf(page) {
               : null
           if (openEntryRegion && !region && shown !== previousPage) {
             shown = previousPage
-            result = await imageCache.load(imagesBase, shown, options)
+            result = await imageCache.load(base, shown, options)
             if (!isCurrent()) return
           }
           const { image: entry } = result
@@ -157,22 +163,18 @@ export function useProjectPdf(page) {
         } catch (error) {
           if (error.name === 'AbortError') throw error
           if (!isCurrent()) return
-          // Image URLs can expire at a bucket boundary. Recheck the protected
-          // PDF endpoint before displaying fallback bytes after a denial.
+          // If an image request was denied, recheck the protected PDF endpoint
+          // before displaying fallback bytes.
           if (error.status === 401 || error.status === 403) cache.clear()
           // Image absence, expiry or rendering failure uses the existing PDF.
         }
       }
       let entry = cache.get(userId, descriptor)
       if (!entry) {
-        const response = await fetch(base, options)
-        if (!response.ok) {
-          const body = await response.json().catch(() => ({}))
-          throw new Error(body.message || '加载任务 PDF 失败')
-        }
+        const response = await fetchPreview(`${base}/pdf`, options)
         const blob = await response.blob()
         if (!isCurrent()) return
-        // The five-minute window or primary source can change between requests.
+        // The download may authorize a newer source version than the descriptor.
         descriptor = assertValidDescriptor({
           key: response.headers.get('X-PDF-Preview-Key'),
           expiresAt: response.headers.get('X-PDF-Expires-At'),
@@ -202,12 +204,15 @@ export function useProjectPdf(page) {
       armExpiry(entry)
     } catch (error) {
       if (isCurrent() && error.name !== 'AbortError') {
-        discardPreview()
-        pdfError.value = error.message || '加载任务 PDF 失败'
+        showPreviewError(error)
       }
     } finally {
       if (isCurrent()) pdfLoading.value = false
     }
+  }
+  function showPreviewError(error) {
+    discardPreview()
+    pdfError.value = error.message || '加载任务 PDF 失败'
   }
   function assertValidDescriptor(descriptor) {
     const { key, start, end, total, expiresAt } = descriptor || {}
@@ -228,24 +233,89 @@ export function useProjectPdf(page) {
   function switchPdfPage(delta) {
     currentPdfPage.value = clampPdfPage(currentPdfPage.value + delta)
   }
-  function imageBase() {
+  function taskPreviewBase() {
     return pb.buildURL(`/api/fangji/pages/${encodeURIComponent(page.value.id)}`)
   }
-  function armExpiry(entry) {
+  function previewRequestOptions() {
+    return {
+      headers: { Authorization: pb.authStore.token },
+      signal: controller.signal,
+      cache: 'no-store'
+    }
+  }
+  function scheduleExpiryTimer(at, callback) {
     clearTimeout(expiryTimer)
-    displayedExpiry = entry.expires
     expiryTimer = setTimeout(
       () => {
-        if (entry.expires > Date.now()) armExpiry(entry)
-        else resolveProjectPdf(!imageMode.value)
+        if (at > Date.now()) scheduleExpiryTimer(at, callback)
+        else callback()
       },
-      Math.min(MAX_TIMER_DELAY, Math.max(0, entry.expires - Date.now()))
+      Math.min(MAX_TIMER_DELAY, Math.max(0, at - Date.now()))
     )
+  }
+  function armExpiry(entry) {
+    const expires = entry.expires
+    displayedExpiry = expires
+    const expire = () => {
+      if (page.value?.id === displayedEntryId) void resolveProjectPdf(!imageMode.value)
+    }
+    const renewAt = Math.max(expires - PREVIEW_RENEWAL_LEAD, Date.now() + 1000)
+    scheduleExpiryTimer(Math.min(renewAt, expires), () => {
+      if (Date.now() >= expires) return expire()
+      // Keep the existing deadline in force during the background request.
+      scheduleExpiryTimer(expires, expire)
+      void renewDisplayedPreview(entry, expires)
+    })
+  }
+  async function renewDisplayedPreview(entry, expires) {
+    const pageId = displayedEntryId
+    if (page.value?.id !== pageId) return
+    const request = generation
+    const imageRequest = imageGeneration
+    const imageNumber = displayedImagePage
+    const isCurrent = () =>
+      request === generation &&
+      imageRequest === imageGeneration &&
+      page.value?.id === pageId &&
+      Date.now() < expires
+    let descriptor
+    try {
+      const base = taskPreviewBase()
+      const options = previewRequestOptions()
+      descriptor = await readPdfDescriptor(base, options)
+      if (!isCurrent()) return
+      if (descriptor.key !== previewKey) return resolveProjectPdf(!imageNumber)
+
+      const region = matchingSourceRegion(
+        descriptor.sourceRegion,
+        pageId,
+        descriptor.start,
+        descriptor.key
+      )
+      if (imageNumber) {
+        const result = await imageCache.load(base, imageNumber, options, { cachedOnly: true })
+        if (!isCurrent()) return
+        if (result?.image !== entry) return resolveProjectPdf()
+        assetRegion.value =
+          imageNumber === descriptor.start
+            ? matchingSourceRegion(result.sourceRegion, pageId, imageNumber, entry.assetId)
+            : null
+        entryRegion.value = imageNumber === descriptor.start ? assetRegion.value : region
+      } else {
+        if (!cache.get(currentUser, descriptor)) return
+        entryRegion.value = assetRegion.value = region
+      }
+      if (entry.expires !== expires) armExpiry(entry)
+    } catch (error) {
+      if (!isCurrent() || ![400, 401, 403, 404].includes(error.status)) return
+      if (descriptor) return resolveProjectPdf()
+      showPreviewError(error)
+    }
   }
   function preloadNeighbors(number, options) {
     for (const adjacent of [number - 1, number + 1]) {
       if (adjacent >= firstPage.value && adjacent <= lastPage.value) {
-        imageCache.load(imageBase(), adjacent, options).catch(() => {})
+        imageCache.load(taskPreviewBase(), adjacent, options).catch(() => {})
       }
     }
   }
@@ -256,18 +326,19 @@ export function useProjectPdf(page) {
     const imageRequest = ++imageGeneration
     const isCurrent = () =>
       request === generation && imageRequest === imageGeneration && page.value?.id === pageId
+    clearTimeout(expiryTimer)
     pdfLoading.value = true
     displayedImagePage = 0
     assetRegion.value = null
     // The workspace masks the old image while authorizing the requested page.
     // Keep the viewer mounted so its fullscreen element and reading controls survive.
-    const options = {
-      headers: { Authorization: pb.authStore.token },
-      signal: controller.signal,
-      cache: 'no-store'
-    }
+    const options = previewRequestOptions()
     try {
-      const { image: entry, sourceRegion } = await imageCache.load(imageBase(), number, options)
+      const { image: entry, sourceRegion } = await imageCache.load(
+        taskPreviewBase(),
+        number,
+        options
+      )
       if (!isCurrent()) return
       displayedImagePage = number
       if (number === firstPage.value) {
