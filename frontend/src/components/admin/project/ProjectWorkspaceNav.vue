@@ -1,5 +1,5 @@
 <template>
-  <nav class="project-workspace-nav" aria-label="项目工作区">
+  <nav class="project-workspace-nav section-tabs" aria-label="项目工作区">
     <RouterLink
       v-for="item in items"
       :key="item.key"

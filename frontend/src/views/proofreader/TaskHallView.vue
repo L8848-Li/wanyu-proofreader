@@ -18,7 +18,7 @@
       <RouterLink :to="practiceReturn" class="btn btn-secondary btn-sm">返回练习步骤</RouterLink>
     </div>
 
-    <nav class="task-view-tabs" aria-label="任务视图">
+    <nav class="task-view-tabs section-tabs" aria-label="任务视图">
       <RouterLink
         :to="taskViewRoute('active')"
         :class="{ 'is-active': taskView === 'active' }"

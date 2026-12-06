@@ -10,16 +10,16 @@
 }
 
 :root {
-  --primary: #315f68;
-  --primary-dark: #234850;
-  --primary-light: #e5eff0;
+  --primary: #285d54;
+  --primary-dark: #17483f;
+  --primary-light: #dfede5;
   --secondary: #648b7d;
   --danger: #b7433f;
   --warn: #b86432;
   --success: #3f7b5b;
-  --paper: #f6f3ec;
-  --paper-deep: #eee8dc;
-  --ink: #24343a;
+  --paper: #edf2eb;
+  --paper-deep: #dce7de;
+  --ink: #203832;
   --accent: #ad4f32;
   --gray-50: #f9fafb;
   --gray-100: #f3f4f6;
@@ -32,20 +32,33 @@
   --gray-800: #1f2937;
   --gray-900: #111827;
   --radius: 8px;
-  --shadow: 0 1px 2px rgba(36, 52, 58, 0.035);
-  --shadow-lg: 0 18px 45px rgba(36, 52, 58, 0.16);
+  --shadow: inset 0 1px 0 var(--glass-edge), 0 3px 14px rgb(37 66 51 / 6%);
+  --shadow-lg: inset 0 1px 0 var(--glass-edge), 0 16px 48px rgb(28 58 47 / 15%);
   --surface: #fff; /* 白名单：卡片、输入框、键盘键的实色表面 */
   --on-fill: #fff; /* 白名单：铺色按钮上的反白字，与 surface 同值、语义分开 */
   --surface-raised: #fcfbf8; /* 校对字段区，比纯白表面暖一档 */
-  --surface-nav: rgba(255, 255, 255, 0.92);
-  --surface-float: rgba(255, 255, 255, 0.88);
-  --surface-bar: rgba(255, 255, 255, 0.95);
-  --surface-chip: rgba(255, 255, 255, 0.86);
+  --surface-nav: var(--surface-raised);
+  --surface-float: var(--surface);
+  --surface-bar: var(--surface);
+  --surface-chip: var(--surface);
   --ink-muted: rgb(71 85 105); /* 调色板外的石板灰，不并进 --gray-500 */
-  --line: var(--gray-200);
+  --line: #cedbd3;
   --line-faint: rgba(107, 114, 128, 0.12);
   --line-nav: rgba(107, 114, 128, 0.14);
   --line-card: rgba(107, 114, 128, 0.16);
+  --control-border: #81928b;
+  --glass-panel: var(--surface-raised);
+  --glass-edge: rgb(255 255 255 / 85%);
+  --glass-filter: none;
+  --scrim-filter: none;
+  --folio-art: url('./assets/glass-folio.webp');
+  --canvas-light: #f9f5e9;
+  --canvas-jade: #c4ddcf;
+  --canvas-mist: #d2e4e3;
+  --canvas-wash:
+    radial-gradient(ellipse at 5% 0%, var(--canvas-jade), transparent 50%),
+    radial-gradient(ellipse at 88% 3%, var(--canvas-light), transparent 48%),
+    radial-gradient(ellipse at 95% 80%, var(--canvas-mist), transparent 54%);
   --overlay: rgba(20, 31, 34, 0.58);
   --ink-glow: rgba(36, 52, 58, 0.06);
   --ink-glow-hover: rgba(36, 52, 58, 0.1);
@@ -58,7 +71,7 @@
   --slate-shadow-soft: rgb(15 23 42 / 10%);
   --pdf-grid: rgba(80, 80, 80, 0.22);
   --pdf-mask: rgba(248, 250, 252, 0.68);
-  --focus-ring: var(--primary); /* #315f68 对 #fff 7.08:1，对 --paper #f6f3ec 6.39:1 */
+  --focus-ring: var(--primary);
   --font-rare: 'Fangji Phonetic', 'Fangji Rare Han';
   --font-ui:
     'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Fangji Rare Han', sans-serif;
@@ -91,7 +104,7 @@
   --radius-nav: 5px;
   --radius-sm: 6px;
   --radius-tight: 7px;
-  --radius-panel: 8px;
+  --radius-panel: 14px;
   --radius-mark: 9px;
   --radius-md: var(--radius);
   --radius-card: 12px;
@@ -100,6 +113,7 @@
   --radius-pill: 999px;
   --radius-circle: 50%;
   --radius-inset: calc(var(--radius) - 3px);
+  --z-backdrop: -1;
   --z-mask: 1;
   --z-local: 2;
   --z-float: 5;
@@ -171,9 +185,36 @@
   background: var(--paper);
 }
 
+/* Keep foregrounds solid when blur is unavailable or transparency is reduced. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    :root {
+      --glass-panel: rgb(255 255 251 / 70%);
+      --surface-nav: rgb(245 250 245 / 76%);
+      --surface-float: rgb(253 254 250 / 94%);
+      --surface-bar: rgb(250 253 249 / 86%);
+      --glass-filter: blur(16px) saturate(125%);
+      --scrim-filter: blur(3px);
+    }
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --glass-panel: var(--surface);
+    --surface-nav: var(--surface);
+    --surface-bar: var(--surface);
+    --surface-float: var(--surface);
+    --glass-filter: none;
+    --scrim-filter: none;
+    --canvas-wash: none;
+    --line: var(--gray-600);
+    --line-card: var(--line);
+  }
+}
+
 body {
   min-height: 100vh;
-  background: var(--paper);
+  background: var(--canvas-wash), var(--paper);
 }
 
 h1,
@@ -207,9 +248,9 @@ a:hover {
 
 /* Cards */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line-faint);
-  border-radius: var(--radius);
+  background: var(--glass-panel);
+  border: 1px solid var(--line-card);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
   padding: 1.5rem;
 }
@@ -220,14 +261,62 @@ a:hover {
   color: var(--gray-800);
 }
 
+/* Shared route navigation for directories and project sections. */
+.section-tabs {
+  display: flex;
+  gap: var(--space-1);
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: var(--space-5);
+  padding: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--glass-panel);
+}
+.section-tabs a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.section-tabs a:hover {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+}
+.section-tabs a[aria-current='page'] {
+  border-color: var(--primary-line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--primary-dark);
+  font-weight: 650;
+}
+.section-tabs a:focus-visible {
+  outline-offset: -3px;
+}
+@media (pointer: coarse), (max-width: 768px) {
+  .section-tabs a {
+    min-height: var(--control-height-touch);
+  }
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   padding: 0.5rem 1.25rem;
   border-radius: var(--radius);
-  font-size: 0.9rem;
+  font-family: inherit;
+  justify-content: center;
+  font-size: var(--text-sm);
   font-weight: 500;
   min-height: var(--control-height);
   line-height: 1.4;
@@ -242,6 +331,9 @@ a:hover {
 .btn:hover {
   text-decoration: none;
 }
+.btn:active:not(:disabled) {
+  background-image: linear-gradient(var(--ink-glow), var(--ink-glow));
+}
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -249,6 +341,9 @@ a:hover {
 .btn-primary {
   background: var(--primary);
   color: var(--on-fill);
+  box-shadow:
+    inset 0 1px 0 var(--primary-line),
+    0 2px 5px var(--ink-glow-hover);
   border-color: var(--primary);
 }
 .btn-primary:hover:not(:disabled) {
@@ -256,12 +351,13 @@ a:hover {
   border-color: var(--primary-dark);
 }
 .btn-secondary {
-  background: var(--surface);
+  background: var(--glass-panel);
   color: var(--gray-700);
-  border-color: var(--gray-300);
+  border-color: var(--line-card);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: var(--gray-50);
+  background: var(--surface);
+  border-color: var(--control-border);
 }
 .btn-success {
   background: var(--success);
@@ -290,7 +386,7 @@ a:hover {
 .btn-sm {
   min-height: var(--control-height-sm);
   padding: 0.3rem 0.8rem;
-  font-size: 0.82rem;
+  font-size: var(--text-xs);
 }
 .btn-lg {
   padding: 0.75rem 2rem;
@@ -299,6 +395,13 @@ a:hover {
 .btn-block {
   width: 100%;
   justify-content: center;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .btn,
+  .btn.btn-sm {
+    min-height: var(--control-height-touch);
+  }
 }
 
 /* Forms */
@@ -324,12 +427,24 @@ a:hover {
 .form-control {
   width: 100%;
   padding: 0.55rem 0.875rem;
-  border: 1px solid var(--gray-300);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
+  font: inherit;
   font-size: 0.95rem;
   transition: border-color var(--motion-fast) var(--ease-out);
   background: var(--surface);
   color: var(--gray-800);
+}
+:where(input:not([type='checkbox'], [type='radio']), select).form-control {
+  min-height: var(--control-height);
+}
+.form-control:disabled {
+  background: var(--gray-100);
+  color: var(--gray-600);
+  cursor: not-allowed;
+}
+.form-control[aria-invalid='true'] {
+  border-color: var(--danger);
 }
 .form-control:focus {
   border-color: var(--primary);
@@ -421,7 +536,8 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   box-shadow: 0 1px 12px var(--ink-glow);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
@@ -529,7 +645,7 @@ summary:focus-visible {
   padding: 1.35rem;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--glass-panel);
   box-shadow: var(--shadow);
   color: var(--gray-700);
   transition:
@@ -1061,42 +1177,9 @@ tr:hover td {
   border-radius: var(--radius-hairline);
 }
 
-/* Login / Auth */
-.auth-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  padding: 2rem;
-}
-.auth-card {
-  width: 100%;
-  max-width: 440px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow);
-  padding: 2.5rem;
-}
-.auth-logo {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-.auth-logo h1 {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--primary);
-}
-.auth-logo p {
-  color: var(--gray-500);
-  font-size: 0.9rem;
-  margin-top: 0.25rem;
-}
-
 /* Stat cards */
 .stat-card {
-  background: var(--surface);
+  background: var(--glass-panel);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 1.25rem;
@@ -1282,7 +1365,7 @@ tr:hover td {
   border: 1px solid var(--line-card);
   border-left: 4px solid var(--gray-300);
   border-radius: var(--radius-card);
-  background: var(--surface);
+  background: var(--glass-panel);
   box-shadow: var(--shadow);
   transition:
     transform 0.18s ease,
@@ -1483,7 +1566,8 @@ tr:hover td {
   z-index: var(--z-raised);
   margin: -0.1rem 0 1rem;
   background: var(--surface-bar);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .draft-indicator {
   display: inline-flex;
@@ -1641,7 +1725,19 @@ tr:hover td {
   font-size: 0.96rem;
   line-height: 1.7;
 }
-.proofread-textarea.form-control:focus {
+.proofread-textareainput.form-control:not([type='checkbox']):not([type='radio']),
+select.form-control {
+  min-height: var(--control-height);
+}
+.form-control:disabled {
+  background: var(--gray-100);
+  color: var(--gray-600);
+  cursor: not-allowed;
+}
+.form-control[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.form-control:focus {
   box-shadow: none;
 }
 .modal-backdrop {
@@ -1652,7 +1748,8 @@ tr:hover td {
   padding: 1.5rem;
   place-items: center;
   background: var(--overlay);
-  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: var(--scrim-filter);
+  backdrop-filter: var(--scrim-filter);
 }
 .confirmation-dialog {
   display: grid;
@@ -1662,12 +1759,16 @@ tr:hover td {
   max-height: calc(100dvh - 3rem);
   overflow: auto;
   overscroll-behavior: contain;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: 1.5rem;
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: var(--surface-float);
+  border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow-lg);
+}
+.confirmation-dialog:has(.confirmation-dialog__mark) {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .confirmation-dialog > div {
   min-width: 0;
@@ -1822,7 +1923,8 @@ tr:hover td {
   .shortcut-hint {
     display: none;
   }
-  .confirmation-dialog {
+  .confirmation-dialog,
+  .confirmation-dialog:has(.confirmation-dialog__mark) {
     grid-template-columns: 1fr;
   }
   .confirmation-dialog__actions {

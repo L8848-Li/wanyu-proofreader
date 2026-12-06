@@ -1,26 +1,3 @@
-.project-workspace-nav {
-  display: flex;
-  gap: var(--space-5);
-  margin: 0 0 var(--space-5);
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-}
-.project-workspace-nav a {
-  flex: 0 0 auto;
-  padding: var(--space-3) var(--space-1);
-  border-bottom: 2px solid transparent;
-  color: var(--ink-muted);
-  font-size: var(--text-md);
-}
-.project-workspace-nav a.is-active {
-  border-bottom-color: var(--primary);
-  color: var(--ink);
-  font-weight: 650;
-}
-.project-workspace-nav a:hover {
-  color: var(--primary);
-  text-decoration: none;
-}
 .project-subnav {
   display: flex;
   flex-wrap: wrap;
@@ -59,7 +36,7 @@
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--glass-panel);
 }
 .project-overview-metric span,
 .project-overview-metric small {
@@ -81,7 +58,7 @@
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--glass-panel);
 }
 .project-next-action h2 {
   font-size: var(--text-lg);
@@ -103,7 +80,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--glass-panel);
   color: var(--ink);
   cursor: pointer;
   font: inherit;
@@ -168,7 +145,6 @@
 .project-workspace-page .project-subnav {
   margin-bottom: var(--space-3);
 }
-.project-workspace-nav a,
 .project-subnav a {
   transition:
     color var(--motion-fast) var(--ease-out),
@@ -285,7 +261,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--glass-panel);
   text-align: left;
   color: var(--ink);
   font: inherit;
@@ -314,7 +290,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--glass-panel);
 }
 .project-review-list .project-review-context {
   flex: 1 1 240px;
@@ -329,9 +305,6 @@
   margin-top: var(--space-1);
 }
 @media (max-width: 768px) {
-  .project-workspace-nav {
-    gap: var(--space-5);
-  }
   .project-overview-grid,
   .project-import-methods {
     grid-template-columns: 1fr;
@@ -349,8 +322,7 @@
     flex: 0 0 auto;
   }
   .project-subnav a,
-  .project-subnav button,
-  .project-workspace-nav a {
+  .project-subnav button {
     min-height: 44px;
   }
   .project-issue-list {
