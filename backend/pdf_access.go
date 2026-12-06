@@ -124,11 +124,14 @@ type pdfPreviewDescriptor struct {
 	ExpiresAt    time.Time     `json:"expiresAt"`
 }
 
+func pdfPreviewExpiry(now time.Time) time.Time {
+	return now.UTC().Truncate(time.Second).Add(pdfPreviewTTL)
+}
+
 // The asset identity is independent of the viewer and authorization window.
 // ExpiresAt still bounds browser reuse; every request must pass resolveTaskPDF.
 func describePDF(file *core.Record, start, end int, now time.Time) pdfPreviewDescriptor {
-	bucket := now.UTC().Truncate(pdfPreviewTTL)
-	return pdfPreviewDescriptor{Key: pdfCacheKey("public-pdf-v1", pdfSourceKey(file), fmt.Sprint(start), fmt.Sprint(end)), Start: start, End: end, Total: file.GetInt("page_count"), ExpiresAt: bucket.Add(pdfPreviewTTL)}
+	return pdfPreviewDescriptor{Key: pdfCacheKey("public-pdf-v1", pdfSourceKey(file), fmt.Sprint(start), fmt.Sprint(end)), Start: start, End: end, Total: file.GetInt("page_count"), ExpiresAt: pdfPreviewExpiry(now)}
 }
 func (s *importService) taskPDFDescriptor(c *core.RequestEvent) error {
 	file, start, end, err := s.resolveTaskPDF(c)

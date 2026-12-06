@@ -40,7 +40,9 @@ await check(`/api/fangji/pages/${page.id}/images/1/descriptor`,users[0].token,40
 await check(`/api/fangji/pages/${page.id}/images/4/descriptor`,users[0].token,403)
 let imageInfo
 if (process.env.REQUIRE_PAGE_IMAGES === '1') {
+ let requestedAt
  for (let i=0;i<300;i++) {
+  requestedAt=Date.now()
   const response=await fetch(base+imageDescriptor,{headers:{Authorization:users[0].token}})
   if(response.ok){imageInfo=await response.json();break}
   assert.equal(response.status,404)
@@ -48,6 +50,9 @@ if (process.env.REQUIRE_PAGE_IMAGES === '1') {
  }
  assert.ok(imageInfo,'prewarmed image must become available')
  assert.ok(imageInfo.width>0 && imageInfo.height>0)
+ const expires=Date.parse(imageInfo.expiresAt)
+ assert.ok(expires >= requestedAt + 299_000 && expires <= Date.now() + 300_000)
+ assert.equal(Number(new URL(imageInfo.url,base).searchParams.get('expires')) * 1000,expires)
  const img=await check(imageInfo.url,users[0].token,200)
  assert.equal(img.headers.get('content-type'),'image/webp')
  assert.equal(img.headers.get('cache-control'),'private, no-store')

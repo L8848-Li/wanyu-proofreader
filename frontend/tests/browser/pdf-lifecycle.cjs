@@ -98,7 +98,7 @@ async function holdFirstPdfRead(page) {
   }
 }
 
-async function configurePreviewExpiry(page, outcome) {
+async function configurePreviewExpiry(page, outcome, format = 'pdf') {
   const now = new Date('2026-11-11T00:00:00Z')
   const body = Buffer.from(
     (await fs.readFile(path.resolve(__dirname, '../fixtures/review-pdf.base64'), 'utf8')).trim(),
@@ -123,22 +123,25 @@ async function configurePreviewExpiry(page, outcome) {
     release = resolve
   })
   await page.clock.install({ time: now })
-  await page.addInitScript(() => {
-    const created = []
-    const revoked = []
-    const create = URL.createObjectURL
-    const revoke = URL.revokeObjectURL
-    window.__PDF_PREVIEW_URLS__ = { created, revoked }
-    URL.createObjectURL = (blob) => {
-      const url = create.call(URL, blob)
-      if (blob.type === 'application/pdf') created.push(url)
-      return url
-    }
-    URL.revokeObjectURL = (url) => {
-      revoked.push(url)
-      revoke.call(URL, url)
-    }
-  })
+  await page.addInitScript(
+    (type) => {
+      const created = []
+      const revoked = []
+      const create = URL.createObjectURL
+      const revoke = URL.revokeObjectURL
+      window.__PDF_PREVIEW_URLS__ = { created, revoked }
+      URL.createObjectURL = (blob) => {
+        const url = create.call(URL, blob)
+        if (blob.type === type) created.push(url)
+        return url
+      }
+      URL.revokeObjectURL = (url) => {
+        revoked.push(url)
+        revoke.call(URL, url)
+      }
+    },
+    format === 'webp' ? 'image/webp' : 'application/pdf'
+  )
   await page.route('**/api/fangji/pages/*/pdf/descriptor', async (route) => {
     if (++descriptorRequests === 1) return route.fulfill({ json: first })
     await canRenew
@@ -161,16 +164,27 @@ async function configurePreviewExpiry(page, outcome) {
       body
     })
   )
+  if (format === 'webp') {
+    const image = await makeFixturePageImage(page)
+    await page.route('**/api/fangji/pages/*/images/5/descriptor', (route) =>
+      route.fulfill({
+        json: {
+          url: new URL(route.request().url()).pathname.replace(/descriptor$/, 'asset'),
+          assetId: 'fixture-image-5',
+          expiresAt: active.expiresAt,
+          width: 480,
+          height: 640
+        }
+      })
+    )
+    await page.route('**/api/fangji/pages/*/images/5/asset', (route) =>
+      route.fulfill({ contentType: 'image/webp', body: image })
+    )
+  }
   return { release }
 }
 
-async function configurePageImages(page) {
-  const expiresAt = '2099-01-01T00:00:00Z'
-  const region = {
-    entryId: 'page1',
-    physicalPage: 5,
-    rect: { x: 0.1, y: 0.12, width: 0.8, height: 0.12 }
-  }
+async function makeFixturePageImage(page) {
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 480
@@ -183,6 +197,17 @@ async function configurePageImages(page) {
     context.fillText('Synthetic source entry', 60, 118)
     return canvas.toDataURL('image/webp').split(',')[1]
   })
+  return Buffer.from(image, 'base64')
+}
+
+async function configurePageImages(page) {
+  const expiresAt = '2099-01-01T00:00:00Z'
+  const region = {
+    entryId: 'page1',
+    physicalPage: 5,
+    rect: { x: 0.1, y: 0.12, width: 0.8, height: 0.12 }
+  }
+  const image = await makeFixturePageImage(page)
   let held
   let release
   await page.route('**/api/fangji/pages/*/pdf/descriptor', (route) =>
@@ -214,7 +239,7 @@ async function configurePageImages(page) {
     })
   })
   await page.route('**/api/fangji/pages/*/images/*/asset', (route) =>
-    route.fulfill({ contentType: 'image/webp', body: Buffer.from(image, 'base64') })
+    route.fulfill({ contentType: 'image/webp', body: image })
   )
   return {
     holdNextPage() {
@@ -347,6 +372,83 @@ async function main() {
       )
       await page.waitForFunction(() => !document.querySelector('.pdf-loading-mask'))
     })
+    for (const format of ['pdf', 'webp']) {
+      await scenario(
+        `background-preview-renewal-${format}`,
+        async (page, _barrier, { release }) => {
+          const media = format === 'pdf' ? '.pdf-canvas' : '.pdf-page-image'
+          await page.waitForFunction((selector) => {
+            const source = document.querySelector(selector)
+            const width = source instanceof HTMLImageElement ? source.naturalWidth : source?.width
+            return width > 1 && !document.querySelector('.pdf-loading-mask, .pdf-transition-mask')
+          }, media)
+          const zoom = page.locator('.pdf-zoom-input')
+          await zoom.fill('225')
+          await zoom.press('Enter')
+          await page.locator('.proofread-textarea').first().fill('正在校对的内容')
+          const before = await page.evaluate((selector) => {
+            const viewer = document.querySelector('.pdf-viewer')
+            const source = viewer.querySelector(selector)
+            const scroll = viewer.querySelector('.pdf-scroll')
+            const field = document.querySelector('.proofread-textarea')
+            const fields = field.closest('.editor-panel-body--fields')
+            field.focus({ preventScroll: true })
+            field.setSelectionRange(2, 4)
+            scroll.scrollTo(160, 95)
+            let interrupted = false
+            const observer = new MutationObserver(() => {
+              if (
+                viewer.inert ||
+                !viewer.isConnected ||
+                document.querySelector('.pdf-transition-mask, .pdf-loading-mask')
+              )
+                interrupted = true
+            })
+            observer.observe(viewer.closest('main'), {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['inert']
+            })
+            window.__readRenewalState = () => ({
+              interrupted,
+              sameSource: viewer.isConnected && viewer.querySelector(selector) === source,
+              sameField: document.activeElement === field,
+              selection: [field.selectionStart, field.selectionEnd],
+              draft: field.value,
+              page: viewer.querySelector('.pdf-page-input')?.value,
+              zoom: viewer.querySelector('.pdf-zoom-input')?.value,
+              sourceScroll: [scroll.scrollLeft, scroll.scrollTop],
+              fieldScroll: fields.scrollTop,
+              assets: window.__PDF_PREVIEW_URLS__.created.length,
+              revoked: window.__PDF_PREVIEW_URLS__.revoked.length
+            })
+            return window.__readRenewalState()
+          }, media)
+          assert.ok(before.sourceScroll.every((offset) => offset > 0))
+          await Promise.all([
+            page.waitForRequest('**/api/fangji/pages/*/pdf/descriptor'),
+            page.clock.fastForward(31_000)
+          ])
+          assert.deepEqual(await page.evaluate(() => window.__readRenewalState()), before)
+          const renewed = page.waitForResponse(
+            format === 'pdf'
+              ? '**/api/fangji/pages/*/pdf/descriptor'
+              : '**/api/fangji/pages/*/images/5/descriptor'
+          )
+          release()
+          await renewed
+          await page.evaluate(
+            () =>
+              new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          )
+          await page.clock.fastForward(31_000)
+          assert.deepEqual(await page.evaluate(() => window.__readRenewalState()), before)
+        },
+        false,
+        (page) => configurePreviewExpiry(page, 'preserve', format)
+      )
+    }
     for (const outcome of ['preserve', 'deny', 'replace']) {
       await scenario(
         `expired-preview-${outcome}`,
@@ -376,24 +478,40 @@ async function main() {
           assert.ok(before.url?.startsWith('blob:'))
           await Promise.all([
             page.waitForRequest('**/api/fangji/pages/*/pdf/descriptor'),
-            page.clock.fastForward(61_000)
+            page.clock.fastForward(31_000)
           ])
-          await page.locator('.pdf-transition-mask').waitFor()
-          assert.deepEqual(
-            await page.evaluate((url) => {
-              const viewer = document.querySelector('.pdf-viewer')
-              return {
-                protected: getComputedStyle(viewer).opacity === '0' && viewer.inert,
-                sameCanvas: document.querySelector('.pdf-canvas') === window.__originalPdfCanvas__,
-                revoked: window.__PDF_PREVIEW_URLS__.revoked.includes(url)
-              }
-            }, before.url),
-            { protected: true, sameCanvas: true, revoked: true }
-          )
+          assert.equal(await page.locator('.pdf-transition-mask').count(), 0)
+          if (outcome === 'preserve') {
+            // A hanging early check must still hide and revoke at the original deadline.
+            await Promise.all([
+              page.waitForRequest('**/api/fangji/pages/*/pdf/descriptor'),
+              page.clock.fastForward(31_000)
+            ])
+            await page.locator('.pdf-transition-mask').waitFor()
+            assert.deepEqual(
+              await page.evaluate((url) => {
+                const viewer = document.querySelector('.pdf-viewer')
+                return {
+                  protected: getComputedStyle(viewer).opacity === '0' && viewer.inert,
+                  sameCanvas:
+                    document.querySelector('.pdf-canvas') === window.__originalPdfCanvas__,
+                  revoked: window.__PDF_PREVIEW_URLS__.revoked.includes(url)
+                }
+              }, before.url),
+              { protected: true, sameCanvas: true, revoked: true }
+            )
+          }
           release()
           if (outcome === 'deny') {
             await page.getByText('合成测试：原文授权已撤回', { exact: true }).waitFor()
             assert.equal(await page.locator('.pdf-viewer').count(), 0)
+            assert.equal(
+              await page.evaluate(
+                (url) => window.__PDF_PREVIEW_URLS__.revoked.includes(url),
+                before.url
+              ),
+              true
+            )
             return
           }
           await waitForRenderedPdf(page)
