@@ -254,12 +254,15 @@ async function configurePageImages(page) {
   }
 }
 
-async function waitForRenderedPdf(page) {
-  await page.waitForFunction(
-    () =>
-      document.querySelector('.pdf-canvas')?.width > 1 &&
+async function waitForRenderedPdf(page, { replacement = false } = {}) {
+  await page.waitForFunction((replacement) => {
+    const canvas = document.querySelector('.pdf-canvas')
+    return (
+      canvas?.width > 1 &&
+      (!replacement || canvas !== window.__originalPdfCanvas__) &&
       !document.querySelector('.pdf-loading-mask, .pdf-transition-mask')
-  )
+    )
+  }, replacement)
 }
 
 async function main() {
@@ -514,15 +517,10 @@ async function main() {
             )
             return
           }
-          await waitForRenderedPdf(page)
+          // The old canvas can still be rendered while the renewal response is in flight.
+          await waitForRenderedPdf(page, { replacement: outcome === 'replace' })
           if (outcome === 'replace') {
             assert.equal(await page.locator('.pdf-zoom-input').inputValue(), '100')
-            assert.equal(
-              await page.evaluate(
-                () => document.querySelector('.pdf-canvas') === window.__originalPdfCanvas__
-              ),
-              false
-            )
             return
           }
           assert.equal(await page.locator('.pdf-zoom-input').inputValue(), '225')
