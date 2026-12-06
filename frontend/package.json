@@ -16,8 +16,8 @@
     "pinia": "^4.1.0",
     "pocketbase": "0.29.0",
     "reka-ui": "2.12.0",
-    "vue": "^3.5.46",
-    "vue-router": "^5.6.0",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1",
     "web-vitals": "6.2.3"
   },
   "devDependencies": {
@@ -26,7 +26,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "vite": "^8.4.1"
   },
   "description": "This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.",
