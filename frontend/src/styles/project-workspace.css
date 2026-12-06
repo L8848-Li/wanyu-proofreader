@@ -36,7 +36,7 @@
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--glass-face);
 }
 .project-overview-metric span,
 .project-overview-metric small {
@@ -58,7 +58,7 @@
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--glass-face);
 }
 .project-next-action h2 {
   font-size: var(--text-lg);
@@ -80,7 +80,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--glass-face);
   color: var(--ink);
   cursor: pointer;
   font: inherit;
@@ -261,7 +261,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--glass-face);
   text-align: left;
   color: var(--ink);
   font: inherit;
@@ -290,7 +290,7 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--glass-face);
 }
 .project-review-list .project-review-context {
   flex: 1 1 240px;

@@ -126,7 +126,7 @@
   border-radius: var(--radius-card);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  background: var(--surface-float);
+  background: var(--glass-sheen), var(--surface-float);
   color: var(--ink);
   box-shadow: var(--shadow-lg);
   font-family: var(--font-ui);

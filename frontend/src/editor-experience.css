@@ -66,7 +66,7 @@
   right: 0;
   width: 240px;
   padding: var(--space-3);
-  background: var(--surface-float);
+  background: var(--glass-sheen), var(--surface-float);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);

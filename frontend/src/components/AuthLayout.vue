@@ -42,7 +42,7 @@ defineProps({
   padding: var(--space-2);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-auth);
-  background: var(--glass-panel);
+  background: var(--glass-face);
   box-shadow: var(--shadow-lg);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
@@ -51,7 +51,9 @@ defineProps({
   min-height: 520px;
   padding: clamp(1.5rem, 3vw, 2.75rem);
   border-radius: var(--radius-card);
-  background: var(--canvas-jade) var(--folio-art) center / cover no-repeat;
+  background:
+    var(--glass-reeds) right / 13% 100% no-repeat,
+    var(--canvas-jade) var(--folio-art) center / cover no-repeat;
 }
 .auth-wordmark {
   display: flex;
@@ -105,8 +107,14 @@ defineProps({
     min-height: 108px;
     padding: var(--space-5);
     background-image:
-      linear-gradient(90deg, var(--canvas-jade) 28%, transparent 90%), var(--folio-art);
+      var(--glass-reeds), linear-gradient(90deg, var(--canvas-jade) 28%, transparent 90%),
+      var(--folio-art);
+    background-size:
+      13% 100%,
+      cover,
+      cover;
     background-position:
+      right,
       center,
       center 56%;
   }
