@@ -8,7 +8,7 @@
   gap: 0;
   padding: var(--space-3);
   overflow: hidden;
-  background: var(--paper);
+  background: transparent;
 }
 .editor-layout.experience-workspace .source-panel {
   grid-column: 1;
@@ -23,7 +23,7 @@
 }
 .editor-layout.experience-workspace .editor-panel {
   min-height: 0;
-  box-shadow: none;
+  box-shadow: var(--shadow);
 }
 .editor-layout.experience-workspace .editor-panel-body--fields {
   padding: var(--space-3) var(--space-4);
@@ -66,10 +66,10 @@
   right: 0;
   width: 240px;
   padding: var(--space-3);
-  background: var(--surface);
+  background: var(--surface-float);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-card);
   z-index: var(--z-dropdown);
 }
 .workspace-divider {

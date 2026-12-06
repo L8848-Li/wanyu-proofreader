@@ -1,60 +1,61 @@
 <template>
-  <main class="auth-container">
-    <div class="auth-card">
-      <div class="auth-logo">
-        <div class="page-eyebrow">账号安全</div>
-        <h1>首次登录，请修改密码</h1>
-        <p>初始密码只用于本次登录。设置自己的密码后才能领取或提交校对任务。</p>
-      </div>
-
-      <form @submit.prevent="submit">
-        <label class="form-group">
-          <span class="form-label">当前初始密码</span>
-          <input
-            v-model="form.currentPassword"
-            type="password"
-            class="form-control"
-            autocomplete="current-password"
-            required
-          />
-        </label>
-        <label class="form-group">
-          <span class="form-label">新密码</span>
-          <input
-            v-model="form.newPassword"
-            type="password"
-            class="form-control"
-            autocomplete="new-password"
-            minlength="10"
-            maxlength="71"
-            required
-          />
-          <small class="text-muted"
-            >10–71 个字符，UTF-8 编码不超过 72 字节。请勿继续使用初始密码。</small
-          >
-        </label>
-        <label class="form-group">
-          <span class="form-label">确认新密码</span>
-          <input
-            v-model="form.newPasswordConfirm"
-            type="password"
-            class="form-control"
-            autocomplete="new-password"
-            minlength="10"
-            maxlength="71"
-            required
-          />
-        </label>
-        <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
-        <button class="btn btn-primary btn-block btn-lg" :disabled="saving || !canSubmit">
-          {{ saving ? '正在更新…' : '更新密码并重新登录' }}
-        </button>
-      </form>
-    </div>
-  </main>
+  <AuthLayout
+    title="首次登录，请修改密码"
+    description="初始密码只用于本次登录。设置自己的密码后才能领取或提交校对任务。"
+  >
+    <form @submit.prevent="submit">
+      <AppField label="当前初始密码">
+        <input
+          v-model="form.currentPassword"
+          type="password"
+          class="form-control"
+          autocomplete="current-password"
+          required
+        />
+      </AppField>
+      <AppField label="新密码">
+        <input
+          v-model="form.newPassword"
+          type="password"
+          class="form-control"
+          autocomplete="new-password"
+          minlength="10"
+          maxlength="71"
+          required
+        />
+        <small class="text-muted"
+          >10–71 个字符，UTF-8 编码不超过 72 字节。请勿继续使用初始密码。</small
+        >
+      </AppField>
+      <AppField label="确认新密码">
+        <input
+          v-model="form.newPasswordConfirm"
+          type="password"
+          class="form-control"
+          autocomplete="new-password"
+          minlength="10"
+          maxlength="71"
+          required
+        />
+      </AppField>
+      <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
+      <AppButton
+        type="submit"
+        variant="primary"
+        class="btn-block btn-lg"
+        :disabled="!canSubmit"
+        :loading="saving"
+        loading-label="正在更新…"
+        >更新密码并重新登录</AppButton
+      >
+    </form>
+  </AuthLayout>
 </template>
 
 <script setup>
+import AppField from '@/components/AppField.vue'
+import AuthLayout from '@/components/AuthLayout.vue'
+import AppButton from '@/components/AppButton.vue'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { changeInitialPassword } from '@/services/authService'

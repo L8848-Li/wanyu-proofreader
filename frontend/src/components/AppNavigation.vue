@@ -1,8 +1,9 @@
 <template>
   <nav class="app-navigation" aria-label="主导航">
     <RouterLink to="/workspace" class="shell-brand" @click="$emit('navigate')"
-      ><span class="shell-brand__seal" aria-hidden="true">万</span
-      ><span><strong>万语校坊</strong><small>语言资料协同校勘</small></span></RouterLink
+      ><img class="shell-brand__seal" src="/favicon.svg" alt="" /><span
+        ><strong>万语校坊</strong><small>语言资料协同校勘</small></span
+      ></RouterLink
     >
     <div class="shell-navigation-group">
       <span class="shell-navigation-label">工作空间</span>

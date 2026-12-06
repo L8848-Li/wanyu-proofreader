@@ -1,88 +1,84 @@
 <template>
-  <main class="auth-container">
-    <section class="auth-card" aria-labelledby="account-action-title">
-      <div class="auth-logo">
-        <div class="page-eyebrow">万语校坊 · 账户安全</div>
-        <h1 id="account-action-title">{{ title }}</h1>
-      </div>
-      <p v-if="action === 'recover'" class="text-muted mb-4">
-        输入万语校坊账号的邮箱。未设置邮箱的志愿者请联系项目管理员；外部账号请到对应平台恢复。
-      </p>
-      <p v-if="loading" role="status">正在检查邮箱服务…</p>
-      <div v-if="error" class="alert alert-error mb-4" role="alert">{{ error }}</div>
-      <div v-if="message" class="alert alert-success mb-4" role="status">{{ message }}</div>
-      <form
-        v-if="!done && !loading && (action !== 'recover' || emailEnabled)"
-        @submit.prevent="submit"
-      >
-        <label v-if="action === 'recover'" class="form-group"
-          ><span class="form-label">邮箱</span
-          ><input
-            v-model.trim="email"
-            class="form-control"
-            type="email"
-            autocomplete="email"
-            required
-            maxlength="255"
-            :disabled="busy"
-        /></label>
-        <template v-if="action === 'reset-password'">
-          <label class="form-group"
-            ><span class="form-label">新密码</span
-            ><input
-              v-model="password"
-              class="form-control"
-              type="password"
-              autocomplete="new-password"
-              required
-              maxlength="71"
-              :disabled="busy"
-          /></label>
-          <p class="text-muted text-sm mb-4">
-            10–71 个字符，UTF-8 编码不超过 72 字节。重置后所有设备需重新登录。
-          </p>
-          <label class="form-group"
-            ><span class="form-label">确认新密码</span
-            ><input
-              v-model="confirmation"
-              class="form-control"
-              type="password"
-              autocomplete="new-password"
-              required
-              maxlength="71"
-              :disabled="busy"
-          /></label>
-        </template>
-        <label v-if="action === 'confirm-email'" class="form-group"
-          ><span class="form-label">当前万语校坊密码</span
+  <AuthLayout :title="title" title-id="account-action-title">
+    <p v-if="action === 'recover'" class="text-muted mb-4">
+      输入万语校坊账号的邮箱。未设置邮箱的志愿者请联系项目管理员；外部账号请到对应平台恢复。
+    </p>
+    <p v-if="loading" role="status">正在检查邮箱服务…</p>
+    <div v-if="error" class="alert alert-error mb-4" role="alert">{{ error }}</div>
+    <div v-if="message" class="alert alert-success mb-4" role="status">{{ message }}</div>
+    <form
+      v-if="!done && !loading && (action !== 'recover' || emailEnabled)"
+      @submit.prevent="submit"
+    >
+      <AppField v-if="action === 'recover'" label="邮箱"
+        ><input
+          v-model.trim="email"
+          class="form-control"
+          type="email"
+          autocomplete="email"
+          required
+          maxlength="255"
+          :disabled="busy"
+      /></AppField>
+      <template v-if="action === 'reset-password'">
+        <AppField label="新密码"
           ><input
             v-model="password"
             class="form-control"
             type="password"
-            autocomplete="current-password"
+            autocomplete="new-password"
             required
+            maxlength="71"
             :disabled="busy"
-        /></label>
-        <p v-if="action === 'verify-email'" class="text-muted mb-4">
-          确认此链接对应的邮箱属于你。请勿将链接转发给别人。
+        /></AppField>
+        <p class="text-muted text-sm mb-4">
+          10–71 个字符，UTF-8 编码不超过 72 字节。重置后所有设备需重新登录。
         </p>
-        <button
-          class="btn btn-primary btn-block"
-          :disabled="busy || (action !== 'recover' && !token)"
-        >
-          {{ busy ? '正在处理…' : action === 'recover' ? '发送恢复邮件' : '确认' }}
-        </button>
-      </form>
-      <p class="mt-4">
-        <RouterLink to="/login">返回登录</RouterLink
-        ><span v-if="action !== 'recover'">
-          · <RouterLink to="/account/recover">重新申请恢复邮件</RouterLink></span
-        >
+        <AppField label="确认新密码"
+          ><input
+            v-model="confirmation"
+            class="form-control"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="71"
+            :disabled="busy"
+        /></AppField>
+      </template>
+      <AppField v-if="action === 'confirm-email'" label="当前万语校坊密码"
+        ><input
+          v-model="password"
+          class="form-control"
+          type="password"
+          autocomplete="current-password"
+          required
+          :disabled="busy"
+      /></AppField>
+      <p v-if="action === 'verify-email'" class="text-muted mb-4">
+        确认此链接对应的邮箱属于你。请勿将链接转发给别人。
       </p>
-    </section>
-  </main>
+      <AppButton
+        type="submit"
+        variant="primary"
+        class="btn-block"
+        :loading="busy"
+        :disabled="action !== 'recover' && !token"
+        loading-label="正在处理…"
+        >{{ action === 'recover' ? '发送恢复邮件' : '确认' }}</AppButton
+      >
+    </form>
+    <p class="mt-4">
+      <RouterLink to="/login">返回登录</RouterLink
+      ><span v-if="action !== 'recover'">
+        · <RouterLink to="/account/recover">重新申请恢复邮件</RouterLink></span
+      >
+    </p>
+  </AuthLayout>
 </template>
 <script setup>
+import AppField from '@/components/AppField.vue'
+import AuthLayout from '@/components/AuthLayout.vue'
+import AppButton from '@/components/AppButton.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { createAccountViewScope } from '@/lib/accountViewScope'
 import { useRoute } from 'vue-router'

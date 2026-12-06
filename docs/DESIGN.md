@@ -18,7 +18,9 @@ CSV 预检完成后先明确显示「检查完成，待确认」及尚未写入�
 
 ## 基调与令牌
 
-产品名为「万语校坊」。纸色底、墨色字、朱砂点缀来自 `style.css` 的 `:root`：`--paper`、`--ink`、`--accent`。颜色、圆角、层级、字体栈只在令牌定义处写字面值，调用点使用变量，不重新定义一套配色。
+万语校坊使用浅青纸色底、墨色字与朱砂「万」印。页面底色与静态光晕由 `style.css` 的 `--paper` 和 `--canvas-wash` 提供。内容卡片共用 `--glass-panel`，侧栏和页眉用 `--surface-nav`，浮层用较实的 `--surface-float`。玻璃边缘、投影和模糊强度在同一组令牌中定义。页眉的模糊只绘制在背景层，移动端固定定位仍以视口为基准。
+
+校对原文、输入框和字符键保持实底。减少透明度、增强对比度或缺少背景模糊支持时，主要表面使用实色。登录、注册、首次改密和账户恢复共用 `AuthLayout`、`AppField` 与 `AppButton`。任务目录、项目目录和项目工作区的分区入口共用 `.section-tabs`，当前页、键盘焦点和窄屏横向滚动使用同一套规则。账户页和宽屏工作台的玻璃书页插画（`frontend/src/assets/glass-folio.webp`）由 ImageGen 为本项目生成，用作装饰，账户页窄屏时压缩为品牌横幅。
 
 `--space-1` 至 `--space-6`、`--text-xs` 至 `--text-2xl`、`--radius-*`、`--z-*`、`--badge-*` 与状态色也定义在同一 `:root`。新组件使用这些刻度；常规界面15px、次级文字13.5px、辅助标注12px，校对输入18px。`--control-height` / `--control-height-sm` / `--control-height-touch` 分别为40/34/44px，手机主要触控目标至少44px。
 

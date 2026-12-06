@@ -1,80 +1,77 @@
 <template>
-  <main class="auth-container">
-    <div class="auth-card">
-      <div class="auth-logo">
-        <h1>万语校坊</h1>
-        <p>注册新账号</p>
+  <AuthLayout title="注册新账号">
+    <form @submit.prevent="handleRegister">
+      <AppField for="register-name" label="昵称（可用于登录）">
+        <input
+          id="register-name"
+          v-model.trim="name"
+          type="text"
+          class="form-control"
+          placeholder="请输入唯一昵称"
+          autocomplete="nickname"
+          maxlength="255"
+          :disabled="loading"
+          required
+        />
+      </AppField>
+      <AppField for="register-email" label="邮箱">
+        <input
+          id="register-email"
+          v-model="email"
+          type="email"
+          class="form-control"
+          placeholder="请输入邮箱"
+          required
+        />
+      </AppField>
+      <AppField for="register-password" label="密码">
+        <input
+          id="register-password"
+          v-model="password"
+          type="password"
+          class="form-control"
+          placeholder="至少8位"
+          required
+          minlength="8"
+        />
+      </AppField>
+      <AppField for="register-password-confirm" label="确认密码">
+        <input
+          id="register-password-confirm"
+          v-model="passwordConfirm"
+          type="password"
+          class="form-control"
+          placeholder="再次输入密码"
+          required
+        />
+      </AppField>
+
+      <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
+      <div v-if="success" class="alert alert-success" role="status">
+        注册成功！正在跳转到登录页...
       </div>
 
-      <form @submit.prevent="handleRegister">
-        <div class="form-group">
-          <label for="register-name" class="form-label">昵称（可用于登录）</label>
-          <input
-            id="register-name"
-            v-model.trim="name"
-            type="text"
-            class="form-control"
-            placeholder="请输入唯一昵称"
-            autocomplete="nickname"
-            maxlength="255"
-            :disabled="loading"
-            required
-          />
-        </div>
-        <div class="form-group">
-          <label for="register-email" class="form-label">邮箱</label>
-          <input
-            id="register-email"
-            v-model="email"
-            type="email"
-            class="form-control"
-            placeholder="请输入邮箱"
-            required
-          />
-        </div>
-        <div class="form-group">
-          <label for="register-password" class="form-label">密码</label>
-          <input
-            id="register-password"
-            v-model="password"
-            type="password"
-            class="form-control"
-            placeholder="至少8位"
-            required
-            minlength="8"
-          />
-        </div>
-        <div class="form-group">
-          <label for="register-password-confirm" class="form-label">确认密码</label>
-          <input
-            id="register-password-confirm"
-            v-model="passwordConfirm"
-            type="password"
-            class="form-control"
-            placeholder="再次输入密码"
-            required
-          />
-        </div>
+      <AppButton
+        type="submit"
+        variant="primary"
+        class="btn-block btn-lg"
+        :loading="loading"
+        loading-label="注册中…"
+        >注册</AppButton
+      >
+    </form>
 
-        <div v-if="error" class="alert alert-error" role="alert">{{ error }}</div>
-        <div v-if="success" class="alert alert-success" role="status">
-          注册成功！正在跳转到登录页...
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block btn-lg" :disabled="loading">
-          {{ loading ? '注册中...' : '注册' }}
-        </button>
-      </form>
-
-      <p class="text-center mt-4 text-sm text-muted">
-        已有账号？
-        <RouterLink :to="loginLocation">直接登录</RouterLink>
-      </p>
-    </div>
-  </main>
+    <p class="text-center mt-4 text-sm text-muted">
+      已有账号？
+      <RouterLink :to="loginLocation">直接登录</RouterLink>
+    </p>
+  </AuthLayout>
 </template>
 
 <script setup>
+import AppField from '@/components/AppField.vue'
+import AuthLayout from '@/components/AuthLayout.vue'
+import AppButton from '@/components/AppButton.vue'
 import { computed, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'

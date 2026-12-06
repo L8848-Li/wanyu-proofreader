@@ -1,8 +1,10 @@
 /* One reading surface; filters and batch tools appear when needed. */
 .entry-list-experience {
   padding: var(--space-5);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: var(--radius-panel);
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   min-width: 0;
 }
 .entry-list-heading {
