@@ -75,6 +75,18 @@ async function main() {
         await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
         scheme
       )
+      const canvasImage = await page.evaluate(() => getComputedStyle(document.body).backgroundImage)
+      if (scheme === 'light') {
+        const fiberUrl = canvasImage.match(/^url\("([^"]+)"\)/)?.[1]
+        assert.ok(fiberUrl, 'Light canvas has a fiber tile')
+        await page.evaluate(async (url) => {
+          const tile = new Image()
+          tile.src = url
+          await tile.decode()
+        }, fiberUrl)
+      } else {
+        assert.doesNotMatch(canvasImage, /url\(/, 'Dark canvas omits the fiber tile')
+      }
       await checkTextContrast(page, scheme)
       for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: width > 390 ? 900 : 844 })

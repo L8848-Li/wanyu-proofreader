@@ -35,6 +35,15 @@ async function logout(page) {
 async function noOverflow(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
 }
+async function checkMattePaper(locator) {
+  const surface = await locator.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { fill: style.backgroundColor, image: style.backgroundImage, shadow: style.boxShadow }
+  })
+  assert.match(surface.fill, /^rgb\(/, 'Paper has an opaque fill')
+  assert.equal(surface.image, 'none', 'Paper keeps the text area free of texture')
+  assert.notEqual(surface.shadow, 'none', 'Paper edge is visible')
+}
 async function primaryWorkFits(page, mobile = false) {
   const section = page.getByRole('region', { name: '当前工作', exact: true })
   const action = section.locator('.btn-primary')
@@ -217,6 +226,7 @@ async function catalogFits(page) {
       (await page.locator('.catalog-summary').boundingBox()).height < 120,
       'Queue statistics stay compact'
     )
+    await checkMattePaper(page.locator('.project-work-card').first())
     await page.screenshot({ path: path.join(output, 'desktop-task-catalog.png') })
     const shellGeometry = await page.evaluateHandle(() =>
       ['.app-canvas', '.shell-header', '.app-page'].map((selector) => {
@@ -304,9 +314,11 @@ async function catalogFits(page) {
     await page.goto(base + '/workspace')
     await page.getByRole('link', { name: '继续校对', exact: true }).waitFor()
     await primaryWorkFits(page)
+    await checkMattePaper(page.locator('.workbench-start'))
     await page.screenshot({ path: path.join(output, 'desktop-reader-workbench.png') })
     await page.emulateMedia({ colorScheme: 'dark' })
     await primaryWorkFits(page)
+    await checkMattePaper(page.locator('.workbench-section').first())
     await page.screenshot({
       animations: 'disabled',
       path: path.join(output, 'desktop-reader-workbench-dark.png')

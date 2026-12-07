@@ -116,7 +116,6 @@
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow);
   transition: border-color var(--motion-fast) var(--ease-out);
 }
 .work-catalog .project-work-card:focus-within {

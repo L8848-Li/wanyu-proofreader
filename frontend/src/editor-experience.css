@@ -82,13 +82,14 @@
 }
 .workspace-divider span {
   height: 48px;
-  width: 3px;
-  background: var(--line);
+  width: 6px;
+  border-inline: 2px solid var(--control-border);
   border-radius: var(--radius-pill);
 }
 .workspace-divider:hover span,
-.workspace-divider:focus-visible span {
-  background: var(--primary);
+.workspace-divider:focus-visible span,
+.is-resizing .workspace-divider span {
+  border-color: var(--primary);
 }
 .editor-layout.experience-workspace.is-resizing {
   cursor: col-resize;

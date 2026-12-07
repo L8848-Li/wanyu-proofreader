@@ -324,14 +324,13 @@
   align-items: center;
   gap: var(--space-4) var(--space-5);
   padding: var(--space-5) var(--workbench-inset);
-  background: var(--glass-face);
-  box-shadow: var(--shadow);
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
 }
 .workbench-start:not(.workbench-start--quiet) {
   border-inline-start: 3px solid var(--secondary);
-  box-shadow: var(--shadow-lg);
 }
 @media (min-width: 1280px) and (forced-colors: none) {
   .workbench-start:not(.workbench-start--quiet) {
@@ -413,7 +412,8 @@
   margin-top: calc(var(--space-6) + var(--space-2));
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--glass-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
 }
 .workbench-section .section-heading {
   align-items: center;
