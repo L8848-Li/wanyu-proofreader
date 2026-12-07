@@ -127,6 +127,11 @@
             }}<AppIcon name="arrow" />
           </RouterLink>
         </template>
+        <div
+          v-if="primaryWork || (!workPending && !queueError && !(canManage && managedError))"
+          class="workbench-still-life"
+          aria-hidden="true"
+        ></div>
       </section>
       <section
         v-if="remainingAttention.length"
