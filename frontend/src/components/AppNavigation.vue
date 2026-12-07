@@ -64,6 +64,7 @@ const activeArea = computed(() => navigationArea(route))
 const mainNavigation = [
   { path: '/workspace', label: '工作台', icon: 'workspace', area: 'workspace' },
   { path: '/tasks', label: '我的任务', icon: 'task', area: 'tasks' },
-  { path: '/projects?view=mine', label: '项目', icon: 'project', area: 'projects' }
+  { path: '/projects?view=mine', label: '项目', icon: 'project', area: 'projects' },
+  { path: '/contributions', label: '贡献排行榜', icon: 'ranking', area: 'contributions' }
 ]
 </script>

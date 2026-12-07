@@ -1,6 +1,7 @@
 export function navigationArea(route) {
   const path = String(route?.path || '')
   if (path === '/workspace') return 'workspace'
+  if (path === '/contributions') return 'contributions'
   if (path === '/admin/sources') return 'sources'
   if (['/admin/gate-rules', '/admin/creator-grants'].includes(path)) return 'platform'
   if (path === '/tasks/profile' || path.startsWith('/account/')) return 'profile'

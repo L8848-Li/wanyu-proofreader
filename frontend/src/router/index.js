@@ -33,6 +33,12 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/contributions',
+    name: 'ContributionLeaderboard',
+    component: () => import('@/views/ContributionLeaderboardView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/',
     redirect: () => getHomePath()
   },

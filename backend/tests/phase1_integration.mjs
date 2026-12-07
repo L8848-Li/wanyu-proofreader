@@ -40,6 +40,8 @@ async function request(path, { method = 'GET', token = '', body, expected = 200 
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`
 const password = 'Phase1Proof123!'
+const leaderboard = '/api/fangji/contribution-leaderboard'
+const visibility = `${leaderboard}/visibility`
 const createdUserIds = []
 let projectId = ''
 
@@ -78,6 +80,11 @@ try {
   const admin = { id: adminAuth.record.id, token: adminAuth.token }
   const firstUser = await createUser('phase1-first')
   const secondUser = await createUser('phase1-second')
+
+  await request(leaderboard, { expected: 401 })
+  await request(visibility, { method: 'PATCH', body: { visibility: 'public' }, expected: 401 })
+  assert.deepEqual(await request(visibility, { token: firstUser.token }), { visibility: 'anonymous' })
+  assert.deepEqual(await request(leaderboard, { token: firstUser.token }), { page: 1, hasNext: false, items: [] })
 
   const emptyStats = await request('/api/fangji/proofreader-stats', { token: firstUser.token })
   assert.equal(emptyStats.proofreadCount, 0)
@@ -145,6 +152,10 @@ try {
   assert.equal(waitingStats.evaluatedCount, 0)
   assert.equal(waitingStats.accuracyRank, null)
   assert.equal(waitingStats.proofreadRank, 1)
+  const waitingBoard = await request(leaderboard, { token: secondUser.token })
+  assert.deepEqual(waitingBoard.items, [
+    { rank: 1, displayName: '', proofreadEntryCount: 1, adoptedCount: 0, isMe: false }
+  ])
 
   await request(`/api/collections/pages/records/${page.id}`, {
     token: secondUser.token,
@@ -193,7 +204,8 @@ try {
     body: {
       rowJson: JSON.stringify(firstRow),
       text: '天光 清晨',
-      note: 'integration test arbitration'
+      note: 'integration test arbitration',
+      selections: { 词条: `attempt:${arbitration.attempts[0].id}`, 释义: `attempt:${arbitration.attempts[0].id}` }
     }
   })
   assert.equal(arbitrate.status, 'approved')
@@ -261,6 +273,33 @@ try {
   assert.equal(stats.accuracyRank, null)
   assert.equal(stats.proofreadRank, 1)
   assert.equal(stats.rankedProofreaderCount, 2)
+
+  await request(visibility, {
+    method: 'PATCH', token: firstUser.token, body: { visibility: 'public', userId: secondUser.id }, expected: 400
+  })
+  await request(visibility, {
+    method: 'PATCH', token: firstUser.token, body: { visibility: 'hidden' }, expected: 400
+  })
+  await request('/api/collections/contribution_preferences/records', { token: secondUser.token, expected: 403 })
+
+  const readBoard = () => request(leaderboard, { token: secondUser.token })
+  const anonymousBoard = await readBoard()
+  assert.deepEqual(anonymousBoard.items, [
+    { rank: 1, displayName: '', proofreadEntryCount: 2, adoptedCount: 2, isMe: false },
+    { rank: 2, displayName: '', proofreadEntryCount: 2, adoptedCount: 1, isMe: true }
+  ], 'manual adoption counts once per entry and agreement credits both proofreaders')
+
+  const setVisibility = (mode) => request(visibility, {
+    method: 'PATCH', token: firstUser.token, body: { visibility: mode }
+  })
+  assert.deepEqual(await setVisibility('public'), { visibility: 'public' })
+  assert.deepEqual(await request(visibility, { token: firstUser.token }), { visibility: 'public' })
+  assert.deepEqual(await request(visibility, { token: secondUser.token }), { visibility: 'anonymous' })
+  const publicBoard = await readBoard()
+  assert.deepEqual(publicBoard.items, [{ ...anonymousBoard.items[0], displayName: 'phase1-first' }, anonymousBoard.items[1]])
+
+  assert.deepEqual(await setVisibility('anonymous'), { visibility: 'anonymous' })
+  assert.deepEqual(await readBoard(), anonymousBoard)
 
   console.log('Phase 1 integration test passed.')
 } finally {

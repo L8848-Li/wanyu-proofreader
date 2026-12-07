@@ -4,6 +4,7 @@
       <div>
         <h1 class="compact-page-title">个人中心</h1>
         <p class="text-sm text-muted mt-1">管理个人资料，查看校对参与情况与当前排行</p>
+        <RouterLink class="text-sm" to="/contributions">贡献排行榜与显示设置</RouterLink>
       </div>
       <button class="btn btn-secondary btn-sm" @click="loadStats" :disabled="loading">
         {{ loading ? '刷新中...' : '刷新' }}
@@ -110,7 +111,7 @@
         <strong>{{ rankLabel(stats.matchRank) }}</strong>
       </div>
       <div v-if="stats" class="profile-rank">
-        <span>条目排行</span>
+        <span>校对提交次数排行</span>
         <strong>{{ rankLabel(stats.proofreadRank) }}</strong>
       </div>
     </section>
@@ -122,7 +123,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ stats.proofreadCount }}</div>
-        <div class="stat-label">已校对条目</div>
+        <div class="stat-label">校对提交次数</div>
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ matchLabel }}</div>

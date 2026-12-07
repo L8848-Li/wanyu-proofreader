@@ -108,6 +108,13 @@ assert.equal(reviewProgress.payload.deferred, true)
 assert.equal(reviewProgress.payload.note, '合成验收：暂缓后重开')
 await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: { basis: context1.basis, row, judgments: [], complete: true } })
 assert.equal((await verification(page1)).progress, null)
+await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: {
+  basis: context1.basis, row, judgments: [], complete: true, adoptFinal: true,
+  selections: { 词条: 'existing_final', 记音: 'existing_final', 释义: 'existing_final' }
+} })
+const reviewedBoard = await api('/api/fangji/contribution-leaderboard', { token: users[0].token })
+assert.equal(reviewedBoard.items.length, 2)
+assert.ok(reviewedBoard.items.every(entry => entry.adoptedCount === 1), 'retaining the agreed final value keeps both matching contributions')
 let exported = await api(`${p}/verification-export`, { method: 'POST', token, body: { mode: 'completed' } })
 assert.equal(exported.selected_count, 1)
 assert.equal(exported.records[0].completion.source_judgment, 'partial_or_unrecorded')

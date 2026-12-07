@@ -115,6 +115,8 @@ try {
   const collaboration = await facts(practice.id)
   assert.equal(collaboration.required_proofreads, 2)
   assert.equal(collaboration.facts.independent_submitted.count, 1)
+  const leaderboard = await request('/api/fangji/contribution-leaderboard', { token: reader.token })
+  assert.deepEqual(leaderboard.items, [], 'practice contributions stay out of the leaderboard')
   await request(`/api/collections/pages/records/${page.id}`, { method: 'PATCH', token: superAuth.token, body: { proofread_round: 2, status: 'pending' } })
   assert.equal((await facts(practice.id)).facts.independent_submitted.count, 0)
   assert.equal((await facts(practice.id, reader.token)).facts.own_submitted.count, 0, 'old-round submission is not current completion')

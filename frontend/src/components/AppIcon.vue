@@ -30,6 +30,7 @@ const paths = {
   key: 'M14.5 3.5a5 5 0 0 0-4.6 7L3 17.4V21h4v-3h3v-2.4l2.6-2.6a5 5 0 1 0 1.9-9.5ZM16 7.5h.01',
   task: 'M8 5H5v16h14V5h-3M8 3h8v4H8V3Zm0 9 2 2 5-5M8 18h8',
   project: 'M3 7V4h7l2 3h9v13H3V7Z',
+  ranking: 'M3 13h6v7H3zm6-9h6v16H9zm6 5h6v11h-6',
   source: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15',
   settings: 'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M9 15v6',
   menu: 'M4 6h16M4 12h16M4 18h16',

@@ -19,6 +19,20 @@ import harness
 
 # Assertions a migration must satisfy while it is applied.
 SPECS = {
+    '1794442700_contribution_leaderboard.js': {
+        'objects': [('table', 'contribution_preferences')],
+        'indexes': ['idx_contribution_preferences_user', 'idx_verification_events_adoption_page'],
+        'collection_indexes': ('verification_events', 'idx_verification_events_adoption_page'),
+        'unique_indexes': [('contribution_preferences', 'idx_contribution_preferences_user', ('user',))],
+        'plans': [('verification_events',
+                   "SELECT id FROM verification_events WHERE page=? AND project=? AND kind='final_adoption' AND assist_publication='' ORDER BY created DESC LIMIT 1",
+                   ('p', 'j'), 'idx_verification_events_adoption_page')],
+        'locked_rules': 'contribution_preferences',
+        'fields': ('contribution_preferences', {
+            'user': {'required': True},
+            'visibility': {'required': True, 'values_contains': 'anonymous'},
+        }),
+    },
     '1794442300_ocr_source_regions.js': {
         'fields': ('pages', {'ocr_source_binding_json': {'max': 4096}}),
     },
