@@ -970,7 +970,7 @@ onBeforeUnmount(async () => {
 .pdf-canvas-stage {
   position: relative;
   margin: 0 auto;
-  background: var(--surface);
+  background: var(--document-paper);
   box-shadow: 0 2px 8px var(--slate-shadow);
 }
 
@@ -981,7 +981,7 @@ onBeforeUnmount(async () => {
   display: block;
   width: 100%;
   height: 100%;
-  background: var(--surface);
+  background: var(--document-paper);
 }
 
 .pdf-page-image {

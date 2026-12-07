@@ -349,6 +349,7 @@
     border-end-end-radius: inherit;
     background:
       var(--glass-reeds) right / 23% 100% no-repeat,
+      var(--folio-shade),
       var(--folio-art) center 62% / cover;
     mask-image: linear-gradient(90deg, transparent, var(--ink) 75%);
   }

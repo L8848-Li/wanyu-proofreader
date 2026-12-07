@@ -53,6 +53,7 @@ defineProps({
   border-radius: var(--radius-card);
   background:
     var(--glass-reeds) right / 13% 100% no-repeat,
+    var(--folio-shade),
     var(--canvas-jade) var(--folio-art) center / cover no-repeat;
 }
 .auth-wordmark {
@@ -108,13 +109,15 @@ defineProps({
     padding: var(--space-5);
     background-image:
       var(--glass-reeds), linear-gradient(90deg, var(--canvas-jade) 28%, transparent 90%),
-      var(--folio-art);
+      var(--folio-shade), var(--folio-art);
     background-size:
       13% 100%,
+      cover,
       cover,
       cover;
     background-position:
       right,
+      center,
       center,
       center 56%;
   }

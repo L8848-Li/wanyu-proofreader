@@ -29,6 +29,19 @@ const output =
       return canvas?.width > 100 && !document.querySelector('.pdf-loading-mask')
     })
     await page.screenshot({ path: path.join(output, 'desktop-default.png') })
+    const toolbar = page.locator('.pdf-toolbar')
+    const toolbarColor = () => toolbar.evaluate((el) => getComputedStyle(el).backgroundColor)
+    const lightToolbar = await toolbarColor()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    for (const selector of ['.pdf-canvas-stage', '.pdf-canvas']) {
+      const paper = await page
+        .locator(selector)
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+      assert.equal(paper, 'rgb(255, 255, 255)', 'Source paper stays white in the dark editor')
+    }
+    assert.notEqual(await toolbarColor(), lightToolbar)
+    await page.screenshot({ animations: 'disabled', path: path.join(output, 'desktop-dark.png') })
+    await page.emulateMedia({ colorScheme: 'light' })
     assert.equal(await page.getByRole('toolbar', { name: '原文工具' }).count(), 1)
     const displayOptions = page.locator('.pdf-display-options > summary')
     const rotate = page.getByRole('button', { name: '旋转 90°', exact: true })

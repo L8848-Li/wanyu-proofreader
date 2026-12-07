@@ -305,6 +305,13 @@ async function catalogFits(page) {
     await page.getByRole('link', { name: '继续校对', exact: true }).waitFor()
     await primaryWorkFits(page)
     await page.screenshot({ path: path.join(output, 'desktop-reader-workbench.png') })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await primaryWorkFits(page)
+    await page.screenshot({
+      animations: 'disabled',
+      path: path.join(output, 'desktop-reader-workbench-dark.png')
+    })
+    await page.emulateMedia({ colorScheme: 'light' })
     assert.equal(
       await page.getByRole('link', { name: '继续校对', exact: true }).count(),
       1,
@@ -543,6 +550,13 @@ async function catalogFits(page) {
       'Mobile catalog exposes the first task without a screen of statistics'
     )
     await page.screenshot({ path: path.join(output, 'mobile-task-catalog.png') })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await catalogFits(page)
+    await page.screenshot({
+      animations: 'disabled',
+      path: path.join(output, 'mobile-task-catalog-dark.png')
+    })
+    await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 320, height: 844 })
     await page.evaluate(() => scrollTo(0, 0))
     await catalogFits(page)
