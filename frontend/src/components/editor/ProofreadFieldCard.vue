@@ -41,9 +41,9 @@
       </div>
     </header>
     <label class="sr-only" :for="`proofread-field-${index}`">{{ header }} 校对结果</label>
-    <textarea
+    <RawTextArea
       :id="`proofread-field-${index}`"
-      :ref="setInput"
+      :set-element="setInput"
       v-model="value"
       :lang="language"
       :inputmode="inputMode"
@@ -57,7 +57,7 @@
       @keyup="emit('remember', $event)"
       @click="emit('remember', $event)"
       @input="onInput"
-    ></textarea>
+    />
     <p v-if="toneSelectionHint && !readOnly" class="text-sm text-muted" role="status">
       请选中一个完整的调值数字，例如 53，再点「调值转上标」。
     </p>
@@ -75,6 +75,8 @@
   </article>
 </template>
 <script setup>
+import RawTextArea from './RawTextArea.vue'
+import { insertTextareaText, rawTextareaOffset } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 const props = defineProps({
@@ -137,14 +139,8 @@ async function superscriptSelection() {
   if (!element || props.readOnly || composing || element.composing) return
   const { selectionStart: start, selectionEnd: end } = element
   const text = value.value
-  // A textarea exposes CRLF as one character. Keep the original line endings in the model.
-  let modelStart = start
-  let modelEnd = end
-  for (const { index } of text.matchAll(/\r\n/g)) {
-    if (index >= modelEnd) break
-    modelEnd++
-    if (index < modelStart) modelStart++
-  }
+  const modelStart = rawTextareaOffset(text, start)
+  const modelEnd = rawTextareaOffset(text, end)
   const before = text.slice(0, modelStart)
   const selected = text.slice(modelStart, modelEnd)
   const after = text.slice(modelEnd)
@@ -163,8 +159,10 @@ async function superscriptSelection() {
   toneSelectionHint.value = false
   const raised = selected.replace(/[0-5]/g, (digit) => superscriptDigits[Number(digit)])
   const updated = before + raised + after
-  value.value = updated
-  emit('change')
+  if (!insertTextareaText(element, raised, start, end)) {
+    value.value = updated
+    emit('change')
+  }
   await nextTick()
   if (input.value !== element || props.readOnly || value.value !== updated) return
   element.focus({ preventScroll: true })

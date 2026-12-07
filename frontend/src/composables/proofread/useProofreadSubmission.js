@@ -139,7 +139,10 @@ export function useProofreadSubmission({
     } catch (e) {
       if (!isCurrentCase(scope)) return
       const message = getPbMessage(e, '提交失败，请重试')
-      if (message.includes('研究用途')) await loadResearchNotice()
+      if (message.includes('研究用途')) {
+        reviewingSubmission.value = false
+        await loadResearchNotice()
+      }
       if (!isCurrentCase(scope)) return
       if (isLeaseFailure(message)) markLeaseLost(message)
       else saveError.value = message

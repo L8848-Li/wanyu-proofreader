@@ -99,6 +99,10 @@ async function stableFeedback(browser, width) {
   }
   await activateConversion(plain.indexOf('53'))
   assert.equal(await input.inputValue(), exact)
+  await input.press('ControlOrMeta+z')
+  assert.equal(await input.inputValue(), plain)
+  await input.press('ControlOrMeta+Shift+z')
+  assert.equal(await input.inputValue(), exact)
   assert.equal(await input.evaluate((element) => element === document.activeElement), true)
   await page.keyboard.press('ControlOrMeta+s')
   await page.waitForFunction(() =>

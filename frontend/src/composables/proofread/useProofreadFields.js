@@ -1,3 +1,4 @@
+import { insertTextareaText } from '@/lib/textareaEdit'
 import { nextTick, ref } from 'vue'
 import { locateSpan, prepareFieldHints } from '../../lib/fieldHints.js'
 import { getPageFindings } from '../../services/pagesService.js'
@@ -71,8 +72,13 @@ export function useProofreadFields({
             start: textarea?.selectionStart,
             end: textarea?.selectionEnd
           }
-    const cursor = insertIntoActiveField(char, selection)
-    onTextChange()
+    let cursor
+    if (insertTextareaText(textarea, char, selection.start, selection.end)) {
+      cursor = textarea.selectionEnd
+    } else {
+      cursor = insertIntoActiveField(char, selection)
+      onTextChange()
+    }
     if (cursor == null) return
     await nextTick()
     const target = textareaRefs.get(field)

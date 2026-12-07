@@ -40,7 +40,15 @@
         variant="primary"
         size="sm"
         :loading="saving || (submittedHere && retryingClaim)"
-        :disabled="submittedHere || saving || loadingPage || !hasPage || leaseLost || !leaseToken"
+        :disabled="
+          !researchDecided ||
+          submittedHere ||
+          saving ||
+          loadingPage ||
+          !hasPage ||
+          leaseLost ||
+          !leaseToken
+        "
         @click="emit('submit')"
       >
         {{ submitLabel }}
@@ -156,6 +164,7 @@ const props = defineProps({
   navigationHint: String,
   neighborsState: String,
   submittedHere: Boolean,
+  researchDecided: Boolean,
   retryingClaim: Boolean,
   submitLabel: { type: String, default: '检查并提交' },
   canSwitchPrev: Boolean,

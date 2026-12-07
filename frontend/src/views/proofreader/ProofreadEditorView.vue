@@ -3,7 +3,7 @@
     ref="workspace"
     inline-source-toggle
     :page="page"
-    :keyboard-available="keyboardAvailable"
+    :keyboard-available="keyboardAvailable && !ownReview"
     :suspended="(mobile && overview) || reviewingSubmission"
     :loading="loadingPage"
     :pdf-enabled="
@@ -179,17 +179,24 @@
           ><AppButton
             variant="primary"
             :loading="saving || (submittedHere && taskHeaderProps.retryingClaim)"
-            :disabled="submittedHere || loadingPage || leaseLost || !leaseToken"
+            :disabled="
+              !taskHeaderProps.researchDecided ||
+              submittedHere ||
+              loadingPage ||
+              leaseLost ||
+              !leaseToken
+            "
             @click="openSubmitReview"
             >{{ taskHeaderProps.submitLabel }}</AppButton
           ></template
         ></FieldNavigation
       ></template
     >
-    <template #keyboard
+    <template #keyboard="{ projectId, open }"
       ><ProjectKeyboard
-        v-if="page && !ownReview"
-        :project-id="page.project"
+        v-if="projectId && !ownReview"
+        :project-id="projectId"
+        :open="open"
         @availability="keyboardAvailable = $event"
         @insert="insertText"
     /></template>
@@ -213,6 +220,7 @@
     :research-copy="researchCopy"
     :research-error="researchError"
     :research-saving="researchSaving"
+    @retry="loadResearchNotice"
     @choose="chooseResearchNotice"
   />
   <ProofreadReturnDialog
@@ -331,6 +339,7 @@ const {
   closeSubmitReview,
   submitProofread,
   researchOpen,
+  loadResearchNotice,
   researchCopy,
   researchError,
   researchSaving,

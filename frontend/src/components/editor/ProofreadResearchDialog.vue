@@ -9,7 +9,17 @@
     <div class="page-eyebrow">提交之前</div>
     <h2 id="research-notice-title">{{ researchCopy.title }}</h2>
     <p>{{ researchCopy.body }}</p>
-    <p v-if="researchError" class="alert alert-error" role="alert">{{ researchError }}</p>
+    <p v-if="researchError" class="alert alert-error" role="alert">
+      {{ researchError }}
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        :disabled="researchSaving"
+        @click="emit('retry')"
+      >
+        重新读取研究用途设置
+      </button>
+    </p>
     <template #actions>
       <button
         type="button"
@@ -38,5 +48,5 @@ defineProps({
   researchError: String,
   researchSaving: Boolean
 })
-const emit = defineEmits(['choose'])
+const emit = defineEmits(['choose', 'retry'])
 </script>

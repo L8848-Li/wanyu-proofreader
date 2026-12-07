@@ -240,7 +240,11 @@
         </template>
       </div>
       <div id="project-character-tray" class="keyboard-dock-content">
-        <slot name="keyboard"></slot>
+        <slot
+          name="keyboard"
+          :project-id="activeProjectId"
+          :open="keyboardOpen && !suspended"
+        ></slot>
       </div>
     </aside>
   </main>
@@ -297,7 +301,12 @@ const pinned = ref(false)
 const pdfCollapsed = ref(true)
 const sourceWidth = ref(45)
 const resizing = ref(false)
-const preferenceKey = computed(() => editorPreferenceKey(currentUserId(), props.page?.project))
+const activeProjectId = computed(
+  (previous) => props.page?.project || (props.loading ? previous : '') || ''
+)
+const preferenceKey = computed(() =>
+  activeProjectId.value ? editorPreferenceKey(currentUserId(), activeProjectId.value) : ''
+)
 const compact = ref(false)
 const systemKeyboardOpen = ref(false)
 const viewportHeight = ref(0)
@@ -355,6 +364,7 @@ function closeKeyboard() {
   pinned.value = false
 }
 function savePreference() {
+  if (!preferenceKey.value) return
   try {
     localStorage.setItem(
       preferenceKey.value,
@@ -367,6 +377,7 @@ function savePreference() {
 watch(
   preferenceKey,
   (key) => {
+    if (!key) return
     let preference
     try {
       preference = readEditorPreference(window.localStorage, key)

@@ -4,7 +4,7 @@
     class="arbitration-studio"
     inline-source-toggle
     :page="casePage"
-    :keyboard-available="keyboardAvailable"
+    :keyboard-available="keyboardAvailable && !submitted"
     :suspended="(mobile && overview) || reviewingSubmission"
     :loading="loading"
     :watermark-user-id="currentUserId"
@@ -353,10 +353,10 @@
                     isResolved(header) ? resolutionLabel(header) : '待确认采用'
                   }}</span>
                 </div>
-                <textarea
+                <RawTextArea
                   :inputmode="inputMode"
                   :readonly="submitting || (mobile && overview)"
-                  :ref="(element) => setTextareaRef(header, element)"
+                  :set-element="(element) => setTextareaRef(header, element)"
                   v-model="finalRow[header]"
                   :lang="fieldValueLanguage(header) || undefined"
                   class="form-control"
@@ -367,7 +367,7 @@
                   @keyup="rememberSelection(header, $event)"
                   @click="rememberSelection(header, $event)"
                   @input="onFinalInput(header)"
-                ></textarea>
+                />
               </div>
               <section
                 v-if="verificationData"
@@ -477,10 +477,11 @@
         >
       </FieldNavigation></template
     >
-    <template #keyboard
+    <template #keyboard="{ projectId: keyboardProject, open }"
       ><ProjectKeyboard
-        v-if="casePage && !submitted"
-        :project-id="casePage.project"
+        v-if="keyboardProject"
+        :project-id="keyboardProject"
+        :open="open"
         @availability="keyboardAvailable = $event"
         @insert="insertText"
     /></template>
@@ -521,6 +522,8 @@
 </template>
 
 <script setup>
+import RawTextArea from '@/components/editor/RawTextArea.vue'
+import { insertTextareaText, insertTextAtSelection } from '@/lib/textareaEdit'
 import AppFieldValue from '@/components/AppFieldValue.vue'
 import { fieldValueLanguage } from '@/lib/fieldValue'
 import { compareArbitrationValues, diffCodePoints } from '@/lib/arbitrationDiff'
@@ -1115,7 +1118,6 @@ watch(
   () => casePage.value?.id,
   () => {
     fieldSelections.clear()
-    keyboardAvailable.value = false
   }
 )
 watch([currentField, mobile], ([field]) => {
@@ -1139,7 +1141,7 @@ function rememberSelection(header, event) {
 }
 
 async function insertText(text) {
-  if (submitting.value) return
+  if (loading.value || !casePage.value || submitted.value || submitting.value) return
   if (mobile.value && overview.value) return
   const header = mobile.value
     ? currentField.value
@@ -1150,11 +1152,16 @@ async function insertText(text) {
     activeSelection.value.field === header
       ? activeSelection.value
       : fieldSelections.get(header) || {}
-  const start = Number.isInteger(selection.start) ? selection.start : current.length
-  const end = Number.isInteger(selection.end) ? selection.end : start
-  finalRow[header] = `${current.slice(0, start)}${text}${current.slice(end)}`
-  onFinalInput(header)
-  const cursor = start + text.length
+  const textarea = textareaRefs.get(header)
+  let cursor
+  if (insertTextareaText(textarea, text, selection.start, selection.end)) {
+    cursor = textarea.selectionEnd
+  } else {
+    const result = insertTextAtSelection(current, text, selection.start, selection.end)
+    finalRow[header] = result.value
+    cursor = result.cursor
+    onFinalInput(header)
+  }
   await nextTick()
   const target = textareaRefs.get(header)
   target?.focus({ preventScroll: true })

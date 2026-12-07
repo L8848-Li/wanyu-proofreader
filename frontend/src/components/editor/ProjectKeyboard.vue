@@ -132,7 +132,7 @@ import {
 import KeyboardGuide from './KeyboardGuide.vue'
 import { matchingKeyboardKeys, recentKeyboardValues } from '@/lib/editorExperience'
 
-const props = defineProps({ projectId: { type: String, default: '' } })
+const props = defineProps({ projectId: { type: String, default: '' }, open: Boolean })
 const emit = defineEmits(['insert', 'availability'])
 
 const keyboards = ref([])
@@ -150,8 +150,18 @@ const allKeys = computed(() => {
     for (const key of section.keys) if (!entries.has(key.value)) entries.set(key.value, key)
   return entries
 })
+const visibleRecentValues = ref([])
+watch([activeSection, () => props.open, search], () => {
+  if (activeSection.value === '__recent' && !search.value.trim())
+    visibleRecentValues.value = recentValues.value
+})
 const recentKeys = computed(() =>
-  recentValues.value.map((value) => allKeys.value.get(value)).filter(Boolean)
+  (activeSection.value === '__recent' && !search.value.trim()
+    ? visibleRecentValues.value
+    : recentValues.value
+  )
+    .map((value) => allKeys.value.get(value))
+    .filter(Boolean)
 )
 const recentKey = computed(
   () =>
@@ -177,6 +187,7 @@ function clearRecent() {
 }
 onBeforeUnmount(() => {
   loadGeneration++
+  emit('availability', false)
 })
 
 const selectedKeyboard = computed(
@@ -205,6 +216,7 @@ watch(
     } catch {
       recentValues.value = []
     }
+    visibleRecentValues.value = recentValues.value
     if (recentValues.value.length) activeSection.value = '__recent'
   },
   { immediate: true }

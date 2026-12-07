@@ -177,6 +177,26 @@ const output =
       .getByRole('button', { name: '再次插入字符 ɑ' })
       .click()
     assert.equal(await input.inputValue(), '甲ɑɑ乙')
+    const group = page.getByRole('combobox', { name: '字符分组', exact: true })
+    await group.selectOption('tones')
+    await page.getByRole('button', { name: '插入字符 ˥', exact: true }).click()
+    await group.selectOption('__recent')
+    const recent = page.getByRole('region', { name: '最近使用字符' }).getByRole('button')
+    assert.deepEqual(await recent.allTextContents().then((keys) => keys.map((s) => s.trim())), [
+      '˥',
+      'ɑ'
+    ])
+    await recent.nth(1).click()
+    assert.deepEqual(await recent.allTextContents().then((keys) => keys.map((s) => s.trim())), [
+      '˥',
+      'ɑ'
+    ])
+    await group.selectOption('tones')
+    await group.selectOption('__recent')
+    assert.deepEqual(await recent.allTextContents().then((keys) => keys.map((s) => s.trim())), [
+      'ɑ',
+      '˥'
+    ])
     await page.screenshot({ path: path.join(output, 'desktop-tray.png') })
     await page.reload()
     await toggle.waitFor()
