@@ -298,6 +298,7 @@
 /* Workbench: one current action, then quiet lists of decisions and projects. */
 .app-page .workbench-home {
   max-width: var(--page-width);
+  --workbench-inset: clamp(var(--space-4), 2vw, var(--space-6));
 }
 .workbench-home .workbench-heading {
   align-items: center;
@@ -322,11 +323,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-5);
-  padding: var(--space-5);
+  padding: var(--space-5) var(--workbench-inset);
   background: var(--glass-face);
   box-shadow: var(--shadow);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
+}
+.workbench-start:not(.workbench-start--quiet) {
+  border-inline-start: 3px solid var(--secondary);
+  box-shadow: var(--shadow-lg);
 }
 @media (min-width: 1280px) and (forced-colors: none) {
   .workbench-start:not(.workbench-start--quiet) {
@@ -404,10 +409,16 @@
 .workbench-section {
   min-width: 0;
   margin-top: calc(var(--space-6) + var(--space-2));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--glass-panel);
 }
 .workbench-section .section-heading {
   align-items: center;
-  margin-bottom: var(--space-3);
+  margin: 0;
+  min-height: var(--control-height-touch);
+  padding: var(--space-2) var(--workbench-inset);
+  border-bottom: 1px solid var(--line);
 }
 .workbench-section .section-heading h2 {
   font-size: var(--text-lg);
@@ -419,10 +430,6 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--glass-face);
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--line);
 }
 .workbench-list li + li,
 .workbench-projects li + li {
@@ -435,14 +442,9 @@
   align-items: center;
   gap: var(--space-5);
   min-height: 76px;
-  padding: var(--space-4) var(--space-3);
+  padding: var(--space-4) var(--workbench-inset);
   color: var(--ink);
   transition: background-color var(--motion-fast) var(--ease-out);
-}
-.workbench-list li:first-child > a,
-.workbench-projects li:first-child > a {
-  border-start-start-radius: var(--radius-panel);
-  border-start-end-radius: var(--radius-panel);
 }
 .workbench-list li:last-child > a,
 .workbench-projects li:last-child > a {
@@ -562,7 +564,7 @@
   color: var(--ink-muted);
   font-size: var(--text-md);
   line-height: 1.8;
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--workbench-inset);
 }
 .task-options {
   padding-block: var(--space-2);
@@ -644,8 +646,25 @@
     max-width: 100%;
   }
   .workbench-home .workbench-heading {
-    align-items: center;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-2);
+  }
+  .workbench-heading > div:first-child {
+    display: contents;
+  }
+  .workbench-heading h1 {
+    align-self: center;
+  }
+  .workbench-heading .page-heading-actions {
+    grid-area: 1 / 2;
+    width: auto;
+  }
+  .workbench-heading .page-heading-actions .btn {
+    flex: none;
+  }
+  .workbench-heading .workbench-introduction {
+    grid-column: 1 / -1;
   }
   .workbench-refresh-label {
     display: none;
@@ -657,7 +676,7 @@
   .workbench-project {
     grid-template-columns: minmax(0, 1fr) auto 18px;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2);
+    padding: var(--space-3) var(--workbench-inset);
   }
   .workbench-project__progress {
     min-width: 0;

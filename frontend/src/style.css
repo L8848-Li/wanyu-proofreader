@@ -75,9 +75,26 @@
   --canvas-light: #f9f5e9;
   --canvas-jade: #b8d4c4;
   --canvas-mist: #c1d8d5;
+  /* Two page edges enter from the lower right, below the reading area. */
+  --canvas-leaves:
+    radial-gradient(
+      ellipse min(65vw, 940px) min(37vw, 320px) at 111% calc(100% + 74px),
+      rgb(113 156 141 / 24%) 94%,
+      rgb(175 202 184 / 40%) 99.5%,
+      rgb(251 252 231 / 75%) 100%,
+      rgb(73 109 90 / 10%) 100.5%,
+      transparent 105%
+    ),
+    radial-gradient(
+      ellipse min(90vw, 1240px) min(34vw, 300px) at 108% calc(100% + 25px),
+      rgb(188 204 174 / 30%) 98%,
+      rgb(250 249 225 / 70%) 100%,
+      rgb(95 125 104 / 8%) 100.5%,
+      transparent 105%
+    );
   --canvas-wash:
-    radial-gradient(ellipse at 0% 4%, var(--canvas-jade), transparent 58%),
-    radial-gradient(ellipse at 88% 3%, var(--canvas-light), transparent 48%),
+    radial-gradient(ellipse 85vw 620px at 0% 0%, var(--canvas-jade), transparent),
+    radial-gradient(ellipse 68vw 540px at 77% 0%, var(--canvas-light), transparent),
     radial-gradient(ellipse at 95% 80%, var(--canvas-mist), transparent 54%);
   --overlay: rgba(20, 31, 34, 0.58);
   --ink-glow: rgba(36, 52, 58, 0.06);
@@ -246,6 +263,7 @@
     --button-sheen: none;
     --paper-grain: none;
     --canvas-daylight: none;
+    --canvas-leaves: none;
     --canvas-wash: none;
     --shadow-control: none;
     --shadow-inset: none;
@@ -269,7 +287,9 @@
 
 body {
   min-height: 100vh;
-  background: var(--paper-grain), var(--canvas-daylight), var(--canvas-wash), var(--paper);
+  background:
+    var(--paper-grain), var(--canvas-leaves), var(--canvas-daylight), var(--canvas-wash),
+    var(--paper);
 }
 
 h1,
