@@ -43,7 +43,13 @@
     </div>
     <AppStatusPanel v-if="loading && !hasValue" state="pending" message="正在加载项目…" />
     <div v-else-if="hasValue && projects.length === 0" class="empty-state card">
-      <AppIcon name="project" />
+      <img
+        class="catalog-illustration"
+        src="@/assets/catalog-folio.webp"
+        width="144"
+        height="96"
+        alt=""
+      />
       <div class="empty-state-text">
         {{ view === 'mine' ? '还没有参与的项目' : '目前没有可加入的项目' }}
       </div>
@@ -106,8 +112,7 @@
               : project.access_mode === 'members_only'
                 ? '由管理员指定成员'
                 : '加入后成为项目校对员'
-          }}</span
-          ><RouterLink
+          }}</span><RouterLink
             v-if="project.capabilities.canManage"
             :to="`/admin/projects/${project.id}`"
             class="btn btn-secondary"

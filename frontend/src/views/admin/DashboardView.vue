@@ -141,7 +141,13 @@
           <AppButton class="mt-3" @click="clearFilters"> 清除搜索与筛选 </AppButton>
         </template>
         <template v-else>
-          <AppIcon name="project" />
+          <img
+            class="catalog-illustration"
+            src="@/assets/catalog-folio.webp"
+            width="144"
+            height="96"
+            alt=""
+          />
           <div class="empty-state-text">还没有项目</div>
           <p>创建项目后，先上传原文 PDF，再用 CSV 导入待校对条目。</p>
           <RouterLink

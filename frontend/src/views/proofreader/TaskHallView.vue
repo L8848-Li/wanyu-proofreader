@@ -146,7 +146,13 @@
         "
         class="empty-state card"
       >
-        <AppIcon name="check" />
+        <img
+          class="catalog-illustration"
+          src="@/assets/collation-slips.webp"
+          width="144"
+          height="96"
+          alt=""
+        />
         <div class="empty-state-text">
           {{
             taskView === 'active'

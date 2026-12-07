@@ -273,6 +273,18 @@
   box-shadow: none;
   color: var(--gray-500);
 }
+.catalog-illustration {
+  display: block;
+  width: clamp(6rem, 16vw, 9rem);
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto var(--space-3);
+}
+@media (forced-colors: active) {
+  .catalog-illustration {
+    display: none;
+  }
+}
 .work-catalog .empty-state-text {
   color: var(--ink);
   font-size: var(--text-lg);

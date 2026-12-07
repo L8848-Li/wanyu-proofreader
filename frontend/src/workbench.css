@@ -403,8 +403,9 @@
   font-size: var(--text-sm);
 }
 .workbench-shortcuts .app-icon {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
 }
 .workbench-section {
   min-width: 0;

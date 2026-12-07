@@ -211,13 +211,13 @@
         </p>
       </section>
       <div class="workbench-shortcuts">
-        <RouterLink to="/learn/first-project">新手校对练习<AppIcon name="arrow" /></RouterLink>
+        <RouterLink to="/learn/first-project"><AppIcon name="pencil" />新手校对练习</RouterLink>
         <RouterLink v-if="auth.hasProofreadingProjects || !canManage" to="/tasks/problems"
-          >问题与草稿<AppIcon name="arrow"
-        /></RouterLink>
+          ><AppIcon name="draft" />问题与草稿
+        </RouterLink>
         <RouterLink v-if="auth.hasProofreadingProjects || !canManage" to="/tasks"
-          >我的任务<AppIcon name="arrow"
-        /></RouterLink>
+          ><AppIcon name="task" />我的任务
+        </RouterLink>
       </div>
     </template>
   </main>
