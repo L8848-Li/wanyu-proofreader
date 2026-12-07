@@ -16,7 +16,7 @@
   align-self: start;
   height: 100dvh;
   border-right: 1px solid var(--line);
-  background: var(--surface-nav);
+  background: var(--glass-sheen), var(--surface-nav);
   z-index: calc(var(--z-sticky) + 1);
 }
 .app-navigation {
@@ -87,8 +87,8 @@
 }
 .shell-nav-link.is-active {
   color: var(--primary);
-  background: var(--primary-light);
-  box-shadow: var(--shadow);
+  background: var(--glass-sheen), var(--primary-light);
+  box-shadow: var(--shadow-control);
   font-weight: 600;
 }
 .shell-nav-link.is-active::before {
@@ -143,7 +143,7 @@
   border-bottom: 1px solid var(--line);
   z-index: var(--z-backdrop);
   pointer-events: none;
-  background: var(--surface-nav);
+  background: var(--glass-sheen), var(--surface-nav);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
 }
@@ -220,7 +220,7 @@
   padding: var(--space-2);
   min-width: 180px;
   display: grid;
-  background: var(--surface-float);
+  background: var(--glass-sheen), var(--surface-float);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-lg);
@@ -323,7 +323,7 @@
   align-items: center;
   gap: var(--space-4) var(--space-5);
   padding: var(--space-5);
-  background: var(--glass-panel);
+  background: var(--glass-face);
   box-shadow: var(--shadow);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
@@ -342,7 +342,9 @@
     pointer-events: none;
     border-start-end-radius: inherit;
     border-end-end-radius: inherit;
-    background: var(--folio-art) center 62% / cover;
+    background:
+      var(--glass-reeds) right / 23% 100% no-repeat,
+      var(--folio-art) center 62% / cover;
     mask-image: linear-gradient(90deg, transparent, var(--ink) 75%);
   }
 }
@@ -417,7 +419,7 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--glass-panel);
+  background: var(--glass-face);
   box-shadow: var(--shadow);
   border-radius: var(--radius-panel);
   border: 1px solid var(--line);
@@ -578,7 +580,7 @@
   bottom: var(--space-5);
   z-index: var(--z-float);
   max-width: min(380px, calc(100vw - 32px));
-  background: var(--surface-float);
+  background: var(--glass-sheen), var(--surface-float);
   border: 1px solid var(--primary-line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-lg);
@@ -786,7 +788,7 @@
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: var(--surface-float);
+  background: var(--glass-sheen), var(--surface-float);
   box-shadow: var(--shadow-lg);
   z-index: var(--z-dropdown);
 }
