@@ -14,6 +14,10 @@ import (
 // particular, source/policy changes can invalidate a basis without setting a
 // convenient page flag. Do not replace this with a count of those flags.
 func newTodoSourceReview(app recordReader, hooksDir string) (func([]*core.Record) (int, error), error) {
+	return newSourceReviewEvaluator[int](app, hooksDir, "countPendingReviews")
+}
+
+func newSourceReviewEvaluator[T any](app recordReader, hooksDir, method string) (func([]*core.Record) (T, error), error) {
 	if hooksDir == "" {
 		hooksDir = filepath.Join(app.DataDir(), "..", "pb_hooks")
 	}
@@ -29,21 +33,21 @@ func newTodoSourceReview(app recordReader, hooksDir string) (func([]*core.Record
 	if err = vm.Set("__hooks", dir); err != nil {
 		return nil, err
 	}
-	value, err := vm.RunString(`(function(dao,pages){
-  return require(__hooks+"/lib/source_fidelity.js").countPendingReviews(dao,pages);
- })`)
+	value, err := vm.RunString(`require(__hooks+"/lib/source_fidelity.js")`)
 	if err != nil {
 		return nil, err
 	}
-	evaluate, ok := goja.AssertFunction(value)
+	evaluate, ok := goja.AssertFunction(value.ToObject(vm).Get(method))
 	if !ok {
 		return nil, fmt.Errorf("source review evaluator unavailable")
 	}
-	return func(pages []*core.Record) (int, error) {
+	return func(pages []*core.Record) (T, error) {
+		var result T
 		value, err := evaluate(goja.Undefined(), vm.ToValue(app), vm.ToValue(pages))
 		if err != nil {
-			return 0, err
+			return result, err
 		}
-		return int(value.ToInteger()), nil
+		err = vm.ExportTo(value, &result)
+		return result, err
 	}, nil
 }

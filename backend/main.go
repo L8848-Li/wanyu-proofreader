@@ -68,7 +68,7 @@ func main() {
 	registerAccountRecoveryCommand(app)
 	registerNicknameLogin(app)
 	registerProfile(app)
-	registerContributionLeaderboard(app)
+	registerContributionLeaderboard(app, hooksDir)
 	registerBundleValidation(app)
 	registerJoinAttemptCleanup(app)
 
