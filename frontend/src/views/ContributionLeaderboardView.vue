@@ -7,7 +7,12 @@
       </p>
     </header>
 
-    <section class="card mb-6" aria-labelledby="contribution-visibility-title">
+    <AppStatusPanel
+      v-if="accessLost"
+      state="error"
+      message="登录状态已变化，请重新打开贡献排行榜。"
+    />
+    <section v-if="!accessLost" class="card mb-6" aria-labelledby="contribution-visibility-title">
       <div class="visibility-controls">
         <div>
           <h2 id="contribution-visibility-title" class="card-title">我的显示方式</h2>
@@ -63,7 +68,7 @@
       </p>
     </section>
 
-    <section aria-label="校对贡献">
+    <section v-if="!accessLost" aria-label="校对贡献">
       <AppStatusPanel
         v-if="boardError"
         class="mb-4"
@@ -135,6 +140,7 @@ import AppDataTable from '@/components/AppDataTable.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import { useAsyncResource } from '@/composables/useAsyncResource'
+import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
 import {
   getContributionLeaderboard,
   getContributionVisibility,
@@ -148,6 +154,7 @@ const {
   data: board,
   pending: loadingBoard,
   error: boardError,
+  cancel: cancelBoard,
   reload: reloadBoard
 } = useAsyncResource(({ signal }, page) => getContributionLeaderboard(page, signal), {
   formatError: (error) => getPbMessage(error, '请稍后重试。')
@@ -155,6 +162,7 @@ const {
 const {
   pending: loadingVisibility,
   error: visibilityLoadError,
+  cancel: cancelVisibility,
   reload: reloadVisibility
 } = useAsyncResource(({ signal }) => getContributionVisibility(signal), {
   formatError: (error) => getPbMessage(error, '显示方式暂时无法加载。')
@@ -164,31 +172,51 @@ const selectedVisibility = ref('')
 const savingVisibility = ref(false)
 const savedVisibility = ref(false)
 const visibilitySaveError = ref('')
+const scope = useProtectedPageScope(() => {
+  cancelBoard()
+  cancelVisibility()
+  board.value = null
+  visibility.value = selectedVisibility.value = ''
+  savingVisibility.value = savedVisibility.value = false
+  visibilitySaveError.value = ''
+})
+const { accessLost } = scope
 
-function loadPage(page) {
+async function loadPage(page) {
+  if (accessLost.value) return
   requestedPage.value = page
-  return reloadBoard(page)
+  const result = await reloadBoard(page)
+  if (result.error) scope.invalidate(result.error)
 }
 
 async function loadVisibility() {
+  if (accessLost.value) return
   const result = await reloadVisibility()
-  if (result.ok) visibility.value = selectedVisibility.value = result.data.visibility
+  if (result.ok && !accessLost.value)
+    visibility.value = selectedVisibility.value = result.data.visibility
+  else if (result.error) scope.invalidate(result.error)
 }
 
 async function saveVisibility() {
-  if (savingVisibility.value || selectedVisibility.value === visibility.value) return
+  if (accessLost.value || savingVisibility.value || selectedVisibility.value === visibility.value)
+    return
+  const request = scope.capture()
   savingVisibility.value = true
   savedVisibility.value = false
   visibilitySaveError.value = ''
   try {
-    const result = await updateContributionVisibility(selectedVisibility.value)
+    const result = await updateContributionVisibility(selectedVisibility.value, request.signal)
+    if (!request.isCurrent()) return
     visibility.value = selectedVisibility.value = result.visibility
     savedVisibility.value = true
     void loadPage(requestedPage.value)
   } catch (error) {
-    visibilitySaveError.value = getPbMessage(error, '保存显示方式失败，请重试。')
+    if (request.isCurrent() && !scope.invalidate(error, request)) {
+      visibilitySaveError.value = getPbMessage(error, '保存显示方式失败，请重试。')
+    }
   } finally {
-    savingVisibility.value = false
+    if (request.isCurrent()) savingVisibility.value = false
+    request.finish()
   }
 }
 

@@ -27,6 +27,10 @@ func withReadSnapshot(ctx context.Context, app core.App, visit func(*dbx.Tx) err
 		return err
 	}
 	defer conn.Close()
+	return withConnReadSnapshot(ctx, db, conn, visit)
+}
+
+func withConnReadSnapshot(ctx context.Context, db *dbx.DB, conn *sql.Conn, visit func(*dbx.Tx) error) (err error) {
 	var previousQueryOnly int
 	if err = conn.QueryRowContext(ctx, "PRAGMA query_only").Scan(&previousQueryOnly); err != nil {
 		return err

@@ -10,10 +10,11 @@ export function getContributionVisibility(signal) {
   return pb.send(`${path}/visibility`, { signal, requestKey: null })
 }
 
-export function updateContributionVisibility(visibility) {
+export function updateContributionVisibility(visibility, signal) {
   return pb.send(`${path}/visibility`, {
     method: 'PATCH',
     body: { visibility },
+    signal,
     requestKey: null
   })
 }

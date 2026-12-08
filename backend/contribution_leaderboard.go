@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
+	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
@@ -15,14 +17,23 @@ import (
 const (
 	contributionLeaderboardPageSize    = 25
 	contributionLeaderboardReviewBatch = 250
+	contributionLeaderboardReadLimit   = 60
+	contributionLeaderboardReadBudget  = 10 * time.Second
 )
 
 type contributionLeaderboardEntry struct {
-	Rank                int64  `db:"rank" json:"rank"`
-	DisplayName         string `db:"display_name" json:"displayName"`
-	ProofreadEntryCount int64  `db:"proofread_entry_count" json:"proofreadEntryCount"`
-	AdoptedCount        int64  `db:"adopted_count" json:"adoptedCount"`
-	IsMe                bool   `db:"is_me" json:"isMe"`
+	Rank                int64  `json:"rank"`
+	DisplayName         string `json:"displayName"`
+	ProofreadEntryCount int64  `json:"proofreadEntryCount"`
+	AdoptedCount        int64  `json:"adoptedCount"`
+	IsMe                bool   `json:"isMe"`
+}
+
+type contributionLeaderboardRank struct {
+	UserID              string `db:"user_id"`
+	Rank                int64  `db:"rank"`
+	ProofreadEntryCount int64  `db:"proofread_entry_count"`
+	AdoptedCount        int64  `db:"adopted_count"`
 }
 
 // Use the latest field provenance under the current basis of a completed page.
@@ -67,12 +78,9 @@ const contributionLeaderboardSQL = `WITH approved AS MATERIALIZED (
  GROUP BY a.proofreader
 )
 SELECT RANK() OVER (ORDER BY totals.proofread_entry_count DESC, totals.adopted_count DESC) AS rank,
- CASE WHEN pref.visibility='public' THEN TRIM(u.name) ELSE '' END AS display_name,
- totals.proofread_entry_count, totals.adopted_count, u.id={:viewer} AS is_me
+ u.id AS user_id, totals.proofread_entry_count, totals.adopted_count
 FROM totals JOIN users u ON u.id=totals.proofreader
-LEFT JOIN contribution_preferences pref ON pref.user=u.id
-ORDER BY rank, u.id
-LIMIT {:limit} OFFSET {:offset}`
+ORDER BY rank, u.id`
 
 func contributionLeaderboardBases(app recordReader, hooksDir string) (map[string]string, error) {
 	completed := make(map[string]string)
@@ -89,8 +97,13 @@ func contributionLeaderboardBases(app recordReader, hooksDir string) (map[string
 		after := ""
 		for {
 			var pages []*core.Record
-			err := app.RecordQuery("pages").AndWhere(dbx.NewExp(`
+			err := app.RecordQuery("pages").Select(
+				"id", "project", "project_file", "page_number", "pdf_page", "ocr_row_json", "ocr_text",
+				"row_headers_json", "proofread_round", "verification_source_revision", "verification_basis",
+				"verification_hold", "verification_needs_recheck", "status", "source_empty",
+			).AndWhere(dbx.NewExp(`
 project={:project} AND id>{:after} AND status='approved' AND source_empty IS NOT 1
+AND verification_hold IS NOT 1 AND verification_needs_recheck IS NOT 1
 AND EXISTS (SELECT 1 FROM proofreading_attempts a
  WHERE a.page=pages.id AND a.project=pages.project AND a.kind='proofread'
  AND a.round=COALESCE(NULLIF(pages.proofread_round,0),1))`, dbx.Params{"project": project, "after": after})).
@@ -116,58 +129,129 @@ AND EXISTS (SELECT 1 FROM proofreading_attempts a
 }
 
 func registerContributionLeaderboard(app core.App, hooksDir string) {
+	ranking := &contributionRankingCache{hooksDir: hooksDir, gate: make(chan struct{}, 1)}
+	limiter := newAccountRateLimiter()
+	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
+		ranking.gate <- struct{}{}
+		ranking.reset()
+		<-ranking.gate
+		return e.Next()
+	})
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		routes := e.Router.Group("/api/fangji/contribution-leaderboard")
-		routes.Bind(apis.RequireAuth("users")).BindFunc(func(c *core.RequestEvent) error {
+		routes.BindFunc(func(c *core.RequestEvent) error {
 			c.Response.Header().Set("Cache-Control", "private, no-store")
+			return c.Next()
+		}).Bind(apis.RequireAuth("users")).BindFunc(func(c *core.RequestEvent) error {
 			if c.Auth.GetBool("must_change_password") {
 				return apis.NewForbiddenError("请先修改初始密码。", nil)
 			}
 			return c.Next()
 		})
-		routes.GET("", func(c *core.RequestEvent) error { return getContributionLeaderboard(c, hooksDir) })
+		routes.GET("", func(c *core.RequestEvent) error {
+			if !limiter.allow(c.Auth.Id, contributionLeaderboardReadLimit, time.Minute) {
+				c.Response.Header().Set("Retry-After", "60")
+				return apis.NewApiError(http.StatusTooManyRequests, "排行榜读取过于频繁，请稍后重试。", nil)
+			}
+			return getContributionLeaderboard(c, ranking)
+		})
 		routes.GET("/visibility", getContributionVisibility)
 		routes.PATCH("/visibility", updateContributionVisibility).Bind(apis.BodyLimit(1024))
 		return e.Next()
 	})
 }
 
-func getContributionLeaderboard(c *core.RequestEvent, hooksDir string) error {
+func getContributionLeaderboard(c *core.RequestEvent, ranking *contributionRankingCache) error {
 	page := pageArgument(c.Request.URL.Query().Get("page"), 1, 1000000)
-	entries := []contributionLeaderboardEntry{}
-	ctx := c.Request.Context()
-	err := withRecordReadSnapshot(ctx, c.App, func(app recordReader) error {
-		bases, err := contributionLeaderboardBases(app, hooksDir)
-		if err != nil {
-			return err
+	ctx, cancel := context.WithTimeout(c.Request.Context(), contributionLeaderboardReadBudget)
+	defer cancel()
+	ranks, err := ranking.page(ctx, c.App, c.Auth, page)
+	if err == nil {
+		var entries []contributionLeaderboardEntry
+		var hasNext bool
+		entries, hasNext, err = contributionLeaderboardPage(ctx, c.App, c.Auth, ranks)
+		if err == nil {
+			return c.JSON(http.StatusOK, map[string]any{"page": page, "hasNext": hasNext, "items": entries})
 		}
-		completed, err := json.Marshal(bases)
-		if err != nil {
-			return err
-		}
-		return app.DB().NewQuery(contributionLeaderboardSQL).WithContext(ctx).Bind(dbx.Params{
-			"completed": string(completed),
-			"viewer":    c.Auth.Id,
-			"limit":     contributionLeaderboardPageSize + 1,
-			"offset":    (page - 1) * contributionLeaderboardPageSize,
-		}).All(&entries)
-	})
-	if err != nil {
-		return err
 	}
-	hasNext := len(entries) > contributionLeaderboardPageSize
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		c.Response.Header().Set("Retry-After", "2")
+		return apis.NewApiError(http.StatusServiceUnavailable, "排行榜暂时繁忙，请稍后重试。", nil)
+	}
+	return err
+}
+
+func contributionLeaderboardPage(ctx context.Context, app core.App, auth *core.Record, ranks []contributionLeaderboardRank) ([]contributionLeaderboardEntry, bool, error) {
+	hasNext := len(ranks) > contributionLeaderboardPageSize
 	if hasNext {
-		entries = entries[:contributionLeaderboardPageSize]
+		ranks = ranks[:contributionLeaderboardPageSize]
 	}
-	return c.JSON(http.StatusOK, map[string]any{"page": page, "hasNext": hasNext, "items": entries})
+	entries := make([]contributionLeaderboardEntry, 0, len(ranks))
+	ids := make([]string, 0, len(ranks))
+	for _, rank := range ranks {
+		ids = append(ids, rank.UserID)
+	}
+	err := withRecordReadSnapshot(ctx, app, func(reader recordReader) error {
+		viewer, err := accountGeneration(reader, auth)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		var names []struct {
+			ID   string `db:"id"`
+			Name string `db:"name"`
+		}
+		query := reader.DB().Select("users.id", "TRIM(users.name) AS name").From("users").
+			InnerJoin("contribution_preferences pref", dbx.NewExp("pref.user=users.id AND pref.visibility='public'")).
+			Where(dbx.In("users.id", toAnyStrings(ids)...))
+		if err := query.WithContext(ctx).All(&names); err != nil {
+			return err
+		}
+		publicNames := make(map[string]string, len(names))
+		for _, name := range names {
+			publicNames[name.ID] = name.Name
+		}
+		for _, rank := range ranks {
+			entries = append(entries, contributionLeaderboardEntry{
+				Rank: rank.Rank, ProofreadEntryCount: rank.ProofreadEntryCount, AdoptedCount: rank.AdoptedCount,
+				DisplayName: publicNames[rank.UserID], IsMe: rank.UserID == viewer.Id,
+			})
+		}
+		return nil
+	})
+	return entries, hasNext, err
+}
+
+func queryContributionRanks(ctx context.Context, app recordReader, hooksDir string) ([]contributionLeaderboardRank, error) {
+	bases, err := contributionLeaderboardBases(app, hooksDir)
+	if err != nil {
+		return nil, err
+	}
+	completed, err := json.Marshal(bases)
+	if err != nil {
+		return nil, err
+	}
+	ranks := []contributionLeaderboardRank{}
+	err = app.DB().NewQuery(contributionLeaderboardSQL).WithContext(ctx).Bind(dbx.Params{"completed": string(completed)}).All(&ranks)
+	return ranks, err
 }
 
 func getContributionVisibility(c *core.RequestEvent) error {
 	visibility := "anonymous"
-	record, err := c.App.FindFirstRecordByData("contribution_preferences", "user", c.Auth.Id)
-	if err == nil {
-		visibility = record.GetString("visibility")
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	err := withRecordReadSnapshot(c.Request.Context(), c.App, func(reader recordReader) error {
+		user, err := accountGeneration(reader, c.Auth)
+		if err != nil {
+			return err
+		}
+		record, err := reader.FindFirstRecordByFilter("contribution_preferences", "user={:user}", dbx.Params{"user": user.Id})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err == nil && record.GetString("visibility") == "public" {
+			visibility = "public"
+		}
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, map[string]string{"visibility": visibility})
@@ -189,6 +273,9 @@ func updateContributionVisibility(c *core.RequestEvent) error {
 		}
 		preference, err := tx.FindFirstRecordByData("contribution_preferences", "user", user.Id)
 		if errors.Is(err, sql.ErrNoRows) {
+			if visibility == "anonymous" {
+				return nil
+			}
 			collection, err := tx.FindCachedCollectionByNameOrId("contribution_preferences")
 			if err != nil {
 				return err
@@ -197,6 +284,9 @@ func updateContributionVisibility(c *core.RequestEvent) error {
 			preference.Set("user", user.Id)
 		} else if err != nil {
 			return err
+		}
+		if preference.GetString("visibility") == visibility {
+			return nil
 		}
 		preference.Set("visibility", visibility)
 		return tx.Save(preference)

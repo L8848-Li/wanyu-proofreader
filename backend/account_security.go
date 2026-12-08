@@ -16,7 +16,7 @@ import (
 
 // compare the authentication snapshot, not just the user id. An in-flight
 // request must never pick up the key issued by a later logout/password change.
-func accountGeneration(app core.App, snapshot *core.Record) (*core.Record, error) {
+func accountGeneration(app recordReader, snapshot *core.Record) (*core.Record, error) {
 	if snapshot == nil || snapshot.Collection().Name != "users" {
 		return nil, apis.NewUnauthorizedError("请重新登录。", nil)
 	}
