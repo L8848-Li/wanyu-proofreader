@@ -37,7 +37,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
   -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
   -o /out/pocketbase .
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # Build arguments are stage-scoped. Publish the same validated stamps on the
 # final image that contains the stamped binary, not only its discarded builder.

@@ -6,7 +6,7 @@ COPY cmd/ocrworker/ ./cmd/ocrworker/
 ENV GOMAXPROCS=1 GOFLAGS="-p=1"
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ocrworker ./cmd/ocrworker
 
-FROM alpine:3.24
+FROM alpine:3.25
 ARG ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine
 RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories
 RUN --mount=type=cache,target=/var/cache/apk,sharing=locked apk add --update-cache poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-chi_sim \
