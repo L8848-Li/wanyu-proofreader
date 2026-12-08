@@ -65,6 +65,7 @@ async function claim(user, page) {
   return result
 }
 async function verification(page, user = admin) { return api(`/api/fangji/pages/${page.id}/verification`, { token: user.token }) }
+async function leaderboard() { return (await api('/api/fangji/contribution-leaderboard', { token: users[0].token })).items }
 async function submit(page, user, lease, values, extra = {}) {
   const view = await verification(page, user)
   return api(`/api/fangji/pages/${page.id}/submit`, { method: 'POST', token: user.token, body: { rowJson: JSON.stringify(values), leaseToken: lease.leaseToken, sourceChecked: true, basis: view.context.basis, ...extra } })
@@ -108,6 +109,13 @@ assert.equal(reviewProgress.payload.deferred, true)
 assert.equal(reviewProgress.payload.note, '合成验收：暂缓后重开')
 await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: { basis: context1.basis, row, judgments: [], complete: true } })
 assert.equal((await verification(page1)).progress, null)
+await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: {
+  basis: context1.basis, row, judgments: [], complete: true, adoptFinal: true,
+  selections: { 词条: 'existing_final', 记音: 'existing_final', 释义: 'existing_final' }
+} })
+const reviewedBoard = await leaderboard()
+assert.equal(reviewedBoard.length, 2)
+assert.ok(reviewedBoard.every(entry => entry.adoptedCount === 1), 'retaining the agreed final value keeps both matching contributions')
 let exported = await api(`${p}/verification-export`, { method: 'POST', token, body: { mode: 'completed' } })
 assert.equal(exported.selected_count, 1)
 assert.equal(exported.records[0].completion.source_judgment, 'partial_or_unrecorded')
@@ -134,9 +142,14 @@ assert.equal((await verification(page2)).completion.pending_review, true)
 assert.equal((await verification(page2)).progress.payload.stage, 'arbitration')
 const corrected = { ...row, 记音: 'ga533' }
 const decisions = [...mismatch.attempts.map(a => ({ ...correct(a.id), state: 'incorrect', reason: '合成验收：两份都错，最终重新填写' })), { ...correct('final'), reason: '合成验收：实际来源支持重新填写值' }]
-await api(`/api/fangji/pages/${page2.id}/arbitrate`, { method: 'POST', token, body: { rowJson: JSON.stringify(corrected), basis: context2.basis, judgments: decisions } })
+await api(`/api/fangji/pages/${page2.id}/arbitrate`, { method: 'POST', token, body: {
+  rowJson: JSON.stringify(corrected), basis: context2.basis, judgments: decisions,
+  selections: { 词条: `attempt:${mismatch.attempts[0].id}`, 记音: 'custom' }
+} })
 assert.equal((await verification(page2)).completion.business_complete, true)
 assert.equal((await verification(page2)).progress, null, 'old arbitration progress does not reopen in verification mode')
+const score = ({ isMe, rank, proofreadEntryCount, adoptedCount }) => [isMe, rank, proofreadEntryCount, adoptedCount]
+assert.deepEqual((await leaderboard()).map(score), [[true, 1, 2, 2], [false, 2, 2, 1]], 'an explicit adoption breaks the tie')
 
 const page3 = await pageFor()
 const reports = []
@@ -190,6 +203,10 @@ const oldJudgment = (await verification(page1)).judgments.find(j => j.ref === 'f
 await api(`${p}/verification-policy`, { method: 'POST', token, body: { ...spec, reason: '合成验收：变更约定版本并保留旧依据' }, status: 201 })
 const changed = await verification(page1)
 assert.equal(changed.completion.needs_review, true)
+assert.equal(changed.completion.workflow_status, 'approved')
+assert.equal(changed.context.round, context1.round)
+assert.notEqual(changed.context.basis, context1.basis)
+assert.deepEqual((await leaderboard()).map(score).sort(), [[false, 1, 2, 0], [true, 1, 2, 0]], 'changing the basis removes all stale credit and keeps both submissions')
 assert.ok(changed.judgments.every(j => j.stale))
 assert.equal(changed.progress, null, 'changed source basis invalidates saved progress')
 assert.equal((await verification(page3, users[0])).draft.stale, true)
@@ -197,7 +214,22 @@ assert.equal((await api(`${p}/verification-export`, { method: 'POST', token, bod
 const staleStats = await api('/api/fangji/proofreader-stats', { token: users[0].token })
 assert.equal(staleStats.accuracy, null)
 assert.equal(staleStats.evaluatedCount, 0)
-await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: { basis: changed.context.basis, judgments: [{ ...correct('final'), state: 'withdrawn', reason: '合成验收：撤回旧判断', replaces: oldJudgment.id }] } })
+await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: {
+  basis: changed.context.basis, row, judgments: [], complete: true, sourceChecked: true
+} })
+assert.equal((await verification(page1)).completion.business_complete, true)
+assert.ok((await leaderboard()).every(entry => entry.adoptedCount === 0), 'a recheck alone does not revive obsolete automatic agreement')
+
+const changed2 = await verification(page2)
+await api(`/api/fangji/pages/${page2.id}/source-judgments`, { method: 'POST', token, body: {
+  basis: changed2.context.basis, row: corrected, judgments: [], complete: true, sourceChecked: true, adoptFinal: true,
+  selections: { 词条: `attempt:${mismatch.attempts[1].id}`, 记音: 'custom' }
+} })
+assert.deepEqual((await leaderboard()).map(score), [[false, 1, 2, 1], [true, 2, 2, 0]], 'only the adoption under the current basis counts')
+// Keep the stale-review scenario available to the browser acceptance suite.
+await api(`${p}/verification-policy`, { method: 'POST', token, body: { ...spec, reason: '合成验收：再次更换依据，保留待复核条目' }, status: 201 })
+const staleContext = (await verification(page1)).context
+await api(`/api/fangji/pages/${page1.id}/source-judgments`, { method: 'POST', token, body: { basis: staleContext.basis, judgments: [{ ...correct('final'), state: 'withdrawn', reason: '合成验收：撤回旧判断', replaces: oldJudgment.id }] } })
 assert.ok((await verification(page1)).history.some(e => e.id === oldJudgment.id))
 const page4 = await pageFor({ 词条: '', 记音: '', 释义: '' })
 const emptyContext = (await verification(page4)).context

@@ -158,4 +158,19 @@ const afterSecond = await api(`/api/collections/pages/records/${page.id}`, { tok
 assert.equal(afterSecond.status, 'proofread')
 assert.equal(afterSecond.proofread_round, 3)
 
+const repeatedClaim = await api(`/api/fangji/projects/${project.id}/claim`, { method: 'POST', token: readerAuth.token })
+assert.equal(repeatedClaim.id, page.id)
+const repeatedSubmit = await api(`/api/fangji/pages/${page.id}/submit`, {
+  method: 'POST', token: readerAuth.token,
+  body: { rowJson: JSON.stringify({ 词头: '甲', 释义: '已补' }), leaseToken: repeatedClaim.leaseToken }
+})
+assert.equal(repeatedSubmit.status, 'approved')
+const board = await api('/api/fangji/contribution-leaderboard', { token: readerAuth.token })
+assert.equal(board.items.length, 2)
+for (const entry of board.items) {
+  assert.equal(entry.rank, 1)
+  assert.equal(entry.proofreadEntryCount, 1, 'repeat proofreading of an entry counts once')
+  assert.equal(entry.adoptedCount, 1)
+}
+
 console.log('PASS: downstream return-to-source sets rework, leaves trace, is counted in ledger, excludes from claim, resolve returns to pending with an acknowledgement, and the return round does not pollute the next blind proofread quorum')

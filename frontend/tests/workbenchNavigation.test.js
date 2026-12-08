@@ -17,6 +17,7 @@ function storage() {
 test('stable navigation groups task, project and platform routes without a global role switch', () => {
   assert.equal(navigationArea({ path: '/admin/projects/project1/settings' }), 'projects')
   assert.equal(navigationArea({ path: '/tasks/problems' }), 'tasks')
+  assert.equal(navigationArea({ path: '/contributions' }), 'contributions')
   assert.equal(navigationArea({ path: '/admin/sources' }), 'sources')
   assert.equal(navigationArea({ path: '/admin/gate-rules' }), 'platform')
   assert.equal(isImmersiveRoute({ name: 'ProofreadEditor' }), true)

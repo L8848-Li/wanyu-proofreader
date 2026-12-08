@@ -319,9 +319,9 @@ function recordSubmission(dao, page, attempt, actor, body) {
   research.recordSubmission(dao, page, actor, attempt, body)
   return context
 }
-function latestJudgments(dao, page, context, prepared = null) {
+function latestJudgments(dao, page, context) {
   const latest = new Map()
-  for (const event of prepared || eventsFor(dao, page.id, "judgment")) {
+  for (const event of eventsFor(dao, page.id, "judgment")) {
     const key = `${event.ref}\u0000${event.field}`
     if ((event.payload.revision || 0) >= (latest.get(key)?.payload.revision || 0)) latest.set(key, event)
   }
@@ -432,13 +432,7 @@ function recordAdoption(dao, page, actor, row, selections, automaticAttempt = ""
   }
   appendEvent(dao, { project: context.project, page: page.id, kind: "final_adoption", actor, context, payload: { row, by_field: byField, selections: selections || {}, automatic: Boolean(automaticAttempt), revision: (previous?.payload.revision || 0) + 1 } })
 }
-function completion(dao, page, current, prepared = null) {
-  const context = current || contextFor(dao, page, false)
-  const judgments = latestJudgments(dao, page, context, prepared?.judgments)
-  const required = Object.keys(context.input)
-  const finalRow = parse(page.getString("proofread_row_json"), null)
-  const covered = judgments.filter(event => event.ref === "final" && !event.stale && ["correct", "incorrect"].includes(event.payload.state) && finalRow && event.payload.value === String(finalRow[event.field]))
-  const finalComplete = required.length > 0 && required.every(field => covered.some(event => event.field === field))
+function completionState(dao, page, context, prepared = null) {
   const basis = page.getString("verification_basis")
   const attempts = prepared ? prepared.attempts : require(`${__hooks}/lib/proofreading_workflow.js`).proofreadAttempts(dao, page)
   const revalidated = (prepared ? prepared.reviews : eventsFor(dao, page.id, "review_completed")).some(event => event.context.basis === context.basis && event.payload.source_checked === true)
@@ -453,14 +447,21 @@ function completion(dao, page, current, prepared = null) {
   return { business_complete: page.getString("status") === "approved" && !page.getBool("source_empty") && !stale && !blocking && !hold,
     workflow_status: page.getString("status"), source_empty: page.getBool("source_empty"), needs_review: stale,
     blocking_reports: blocking, pending_review: hold, basis_recorded: Boolean(basis),
-    declaration: revalidated ? "manager_recheck_declaration" : declared ? "proofreader_declaration" : "legacy_unrecorded", source_judged_fields: covered.map(event => event.field),
+    declaration: revalidated ? "manager_recheck_declaration" : declared ? "proofreader_declaration" : "legacy_unrecorded" }
+}
+
+function completion(dao, page, current) {
+  const context = current || contextFor(dao, page, false)
+  const judgments = latestJudgments(dao, page, context)
+  const required = Object.keys(context.input)
+  const finalRow = parse(page.getString("proofread_row_json"), null)
+  const covered = judgments.filter(event => event.ref === "final" && !event.stale && ["correct", "incorrect"].includes(event.payload.state) && finalRow && event.payload.value === String(finalRow[event.field]))
+  const finalComplete = required.length > 0 && required.every(field => covered.some(event => event.field === field))
+  return { ...completionState(dao, page, context), source_judged_fields: covered.map(event => event.field),
     source_judgment: finalComplete ? (covered.some(event => event.payload.correct === false) ? "incorrect" : "correct") : "partial_or_unrecorded",
     field_denominator: covered.length, required_fields: required.length, independent_reference: "separate_research_record" }
 }
 
-// The caller supplies at most 250 pages from one read snapshot. Reuse the same
-// completion predicate with batched evidence; never substitute cached page flags
-// for source/policy versions, current-round attempts or resolved report bases.
 function countPendingReviews(dao, pages) {
   let count = 0
   const detailed = []
@@ -470,9 +471,25 @@ function countPendingReviews(dao, pages) {
       || page.getBool("verification_hold") || page.getBool("verification_needs_recheck")) count++
     else detailed.push(page)
   }
-  if (!detailed.length) return count
-  const project = detailed[0].getString("project")
-  if (detailed.length > 250 || detailed.some(page => page.getString("project") !== project)) throw new Error("Invalid source review batch")
+  visitSourceCompletions(dao, detailed, (_page, _context, item) => {
+    if ((!item.business_complete && !item.source_empty) || item.needs_review || item.pending_review) count++
+  })
+  return count
+}
+
+function completedSourceBases(dao, pages) {
+  const bases = {}
+  visitSourceCompletions(dao, pages, (page, context, item) => {
+    if (item.business_complete) bases[page.id] = context.basis
+  })
+  return bases
+}
+
+// Batch the evidence for up to 250 pages of one project in the caller's read snapshot.
+function visitSourceCompletions(dao, pages, visit) {
+  if (!pages.length) return
+  const project = pages[0].getString("project")
+  if (pages.length > 250 || pages.some(page => page.getString("project") !== project)) throw new Error("Invalid source review batch")
   const byPage = rows => {
     const index = new Map()
     for (const row of rows) {
@@ -495,43 +512,40 @@ function countPendingReviews(dao, pages) {
     }
     return rows
   }
-  const ids = detailed.map(page => page.id)
+  const ids = pages.map(page => page.id)
   const currentRound = $dbx.exp("kind='proofread' AND round=COALESCE(NULLIF((SELECT p.proofread_round FROM pages p WHERE p.id=proofreading_attempts.page),0),1)")
   const attempts = byPage(read("proofreading_attempts", "page", ids, currentRound, "pass_no,created", ["id", "page", "round", "verification_context_json", "source_checked"]))
   const reports = byPage(read("problem_reports", "page", ids, $dbx.exp("blocking=1"), "created,id", ["id", "page", "issue"]))
   const issueIds = [...new Set([...reports.values()].flat().map(row => row.getString("issue")))]
   const issues = new Map(read("problem_issues", "id", issueIds).map(row => [row.id, row]))
   const visibility = require(`${__hooks}/lib/assist_visibility.js`)
-  const events = new Map()
+  const reviews = new Map()
   for (let offset = 0; offset < ids.length; offset += 200) {
-    const where = $dbx.and($dbx.in("page", ...ids.slice(offset, offset + 200)), $dbx.exp("kind IN ('judgment','review_completed')"))
+    const where = $dbx.and($dbx.in("page", ...ids.slice(offset, offset + 200)), $dbx.exp("kind='review_completed'"))
     for (const event of visibility.list(dao, "verification_events", where, "created,id", "events")) {
       const id = event.getString("page")
-      if (!events.has(id)) events.set(id, [])
-      events.get(id).push(eventView(event))
+      if (!reviews.has(id)) reviews.set(id, [])
+      reviews.get(id).push(eventView(event))
     }
   }
-  const fileIds = [...new Set(detailed.map(page => page.getString("project_file")).filter(Boolean))]
+  const fileIds = [...new Set(pages.map(page => page.getString("project_file")).filter(Boolean))]
   const shared = {
     policy: policyFor(dao, project),
     roles: require(`${__hooks}/lib/column_roles.js`).loadProjectRoles(dao, project),
     files: new Map(read("project_files", "id", fileIds).map(file => [file.id, file])),
     primary: dao.findRecordsByFilter("project_files", "project={:project} && is_primary=true && status='ready'", "", 1, 0, { project })[0] || null
   }
-  for (const page of detailed) {
-    const history = events.get(page.id) || []
+  for (const page of pages) {
     let machineContext = null
     const prepared = {
       attempts: (attempts.get(page.id) || []).filter(row => row.getInt("round") === (page.getInt("proofread_round") || 1)).slice(0, 1000),
-      judgments: history.filter(event => event.kind === "judgment"),
-      reviews: history.filter(event => event.kind === "review_completed"),
+      reviews: reviews.get(page.id) || [],
       reports: reports.get(page.id) || [], issues,
       machineContext: () => machineContext || (machineContext = contextFor(dao, page, true, shared))
     }
-    const item = completion(dao, page, contextFor(dao, page, false, shared), prepared)
-    if ((!item.business_complete && !item.source_empty) || item.needs_review || item.pending_review) count++
+    const context = contextFor(dao, page, false, shared)
+    visit(page, context, completionState(dao, page, context, prepared))
   }
-  return count
 }
 
-module.exports = { comparison, DEFAULT_INSTRUCTIONS, ISSUE_STATES, REPORT_TYPES, parse, hash, list, policyFor, fileSnapshot, contextFor, proofreaderContext, assertContext, appendEvent, eventView, eventsFor, savePolicy, ownDraft, draftView, validateRow, saveDraft, reportIssue, issueView, reportView, reportsFor, blockingReports, updateIssue, moveReports, recordSubmission, latestJudgments, activeReviewProgress, saveJudgments, assertArbitration, recordAdoption, completion, countPendingReviews }
+module.exports = { comparison, DEFAULT_INSTRUCTIONS, ISSUE_STATES, REPORT_TYPES, parse, hash, list, policyFor, fileSnapshot, contextFor, proofreaderContext, assertContext, appendEvent, eventView, eventsFor, savePolicy, ownDraft, draftView, validateRow, saveDraft, reportIssue, issueView, reportView, reportsFor, blockingReports, updateIssue, moveReports, recordSubmission, latestJudgments, activeReviewProgress, saveJudgments, assertArbitration, recordAdoption, completion, countPendingReviews, completedSourceBases }
