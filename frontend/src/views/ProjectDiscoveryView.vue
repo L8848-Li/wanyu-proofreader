@@ -41,8 +41,13 @@
         /></RouterLink>
       </div>
     </div>
-    <AppStatusPanel v-if="loading && !hasValue" state="pending" message="正在加载项目…" />
-    <div v-else-if="hasValue && projects.length === 0" class="empty-state card">
+    <AppStatusPanel
+      v-if="loading && !hasValue"
+      data-route-panel
+      state="pending"
+      message="正在加载项目…"
+    />
+    <div v-else-if="hasValue && projects.length === 0" data-route-panel class="empty-state card">
       <img
         class="catalog-illustration"
         src="@/assets/catalog-folio.webp"
@@ -64,7 +69,7 @@
         >浏览项目</RouterLink
       >
     </div>
-    <section v-else class="project-card-grid" aria-label="项目列表">
+    <section v-else class="project-card-grid" data-route-panel aria-label="项目列表">
       <form
         v-for="project in projects"
         :key="project.id"

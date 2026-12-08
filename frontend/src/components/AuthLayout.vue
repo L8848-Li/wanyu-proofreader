@@ -48,6 +48,7 @@ defineProps({
   backdrop-filter: var(--glass-filter);
 }
 .auth-identity {
+  position: relative;
   min-height: 520px;
   padding: clamp(1.5rem, 3vw, 2.75rem);
   border-radius: var(--radius-card);
@@ -55,6 +56,25 @@ defineProps({
     var(--glass-reeds) right / 13% 100% no-repeat,
     var(--folio-shade),
     var(--canvas-jade) var(--folio-art) center / cover no-repeat;
+}
+/* A notched cloth bookmark hangs from the illustrated cover. */
+.auth-identity::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 17%;
+  width: 14px;
+  height: clamp(24px, 4vw, 40px);
+  background:
+    linear-gradient(to right, transparent 2px, var(--glass-edge) 2px 3px, transparent 3px),
+    linear-gradient(to bottom, var(--ink-glow-hover), transparent 35%), var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  pointer-events: none;
+}
+@media (forced-colors: active), (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .auth-identity::after {
+    content: none;
+  }
 }
 .auth-wordmark {
   display: flex;

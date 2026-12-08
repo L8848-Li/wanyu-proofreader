@@ -11,7 +11,7 @@
       retry-label="重新加载"
       @retry="loadProject"
     />
-    <template v-else-if="project">
+    <div v-else-if="project" data-route-panel>
       <ProjectOverview
         v-if="location.section === 'overview'"
         ref="overviewPanel"
@@ -149,7 +149,7 @@
         :project-id="projectId"
         :initial-view="route.query.schemeView === 'review' ? 'review' : 'jobs'"
       />
-    </template>
+    </div>
     <WorkspaceLeaveGuard
       :dirty="
         !!pdfUpload?.uploadingPdf || !!csvImport?.hasPendingWork || !!bundleImport?.hasPendingWork

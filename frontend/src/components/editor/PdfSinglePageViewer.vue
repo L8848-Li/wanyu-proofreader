@@ -856,6 +856,7 @@ onBeforeUnmount(async () => {
   color: var(--pdf-ink);
   cursor: pointer;
   transition:
+    var(--button-scale-transition),
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out);
 }

@@ -5,6 +5,16 @@ const { chromium } = require('playwright')
 const base = process.env.REVIEW_BASE_URL || 'http://127.0.0.1:5173'
 const output = path.resolve(__dirname, '../../../output/playwright/reka-controls')
 
+// Measure the space reserved in layout, independent of the pointer's visual scale.
+function layoutBox(locator) {
+  return locator.evaluate((el) => ({
+    x: el.offsetLeft,
+    y: el.offsetTop,
+    width: parseFloat(getComputedStyle(el).width),
+    height: parseFloat(getComputedStyle(el).height)
+  }))
+}
+
 ;(async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -54,23 +64,23 @@ const output = path.resolve(__dirname, '../../../output/playwright/reka-controls
     )
     assert.equal(await trigger.evaluate((element) => element === document.activeElement), true)
     const save = page.getByRole('button', { name: '保存', exact: true })
-    const idleSave = await save.boundingBox()
+    const idleSave = await layoutBox(save)
     await save.click()
     assert.equal(await page.getByRole('button', { name: '保存', exact: true }).isDisabled(), true)
-    assert.deepEqual(await save.boundingBox(), idleSave, 'Default busy indicator adds no width')
+    assert.deepEqual(await layoutBox(save), idleSave, 'Default busy indicator adds no width')
     assert.equal(await save.getAttribute('aria-busy'), 'true')
     assert.equal(await page.getByLabel('保存请求次数').innerText(), '1')
     const busyGeometry = []
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 844 })
       await page.getByRole('button', { name: '结束保存', exact: true }).click()
-      const saveNormal = await save.boundingBox()
+      const saveNormal = await layoutBox(save)
       await save.click()
-      assert.deepEqual(await save.boundingBox(), saveNormal)
+      assert.deepEqual(await layoutBox(save), saveNormal)
       const stable = page.getByRole('button', { name: '提交', exact: true })
       const next = page.getByRole('button', { name: '后续操作', exact: true })
-      const idle = await stable.boundingBox()
-      const neighbor = await next.boundingBox()
+      const idle = await layoutBox(stable)
+      const neighbor = await layoutBox(next)
       await stable.click()
       const waiting = page.getByRole('button', { name: '正在提交到服务端…', exact: true })
       await waiting.waitFor()
@@ -78,15 +88,11 @@ const output = path.resolve(__dirname, '../../../output/playwright/reka-controls
       assert.equal(await waiting.getAttribute('type'), 'button')
       assert.equal(await waiting.isDisabled(), true)
       assert.deepEqual(
-        await waiting.boundingBox(),
+        await layoutBox(waiting),
         idle,
         'Declared busy text reserves its natural size'
       )
-      assert.deepEqual(
-        await next.boundingBox(),
-        neighbor,
-        'Busy actions do not shift their neighbors'
-      )
+      assert.deepEqual(await layoutBox(next), neighbor, 'Busy actions do not shift their neighbors')
       assert.ok(
         saveNormal.width < idle.width,
         'Short default buttons do not inherit reserved long labels'

@@ -5,6 +5,7 @@ import router from './router'
 import { refreshStoredAuth } from '@/services/authService'
 import { documentTitleFor } from '@/lib/pageTitle'
 import { shouldFocusMainLandmark } from '@/lib/routeFocus'
+import { animateRouteEntry, routeMotionKind } from '@/lib/routeMotion'
 import { focusMainLandmark } from '@/lib/mainLandmark'
 import { startTelemetry } from '@/services/telemetryService'
 import { createApplicationStartup, renderStartupState } from '@/lib/applicationStartup'
@@ -15,9 +16,13 @@ import './styles/ui-components.css'
 router.afterEach(async (to, from, failure) => {
   if (failure) return
   document.title = documentTitleFor(to.name)
-  if (!shouldFocusMainLandmark(to, from)) return
+  const moveFocus = shouldFocusMainLandmark(to, from)
+  const motion = routeMotionKind(to, from)
+  if (!moveFocus && !motion) return
   await nextTick()
-  focusMainLandmark()
+  if (router.currentRoute.value !== to) return
+  const landmark = moveFocus ? focusMainLandmark() : document.getElementById('main-content')
+  if (motion) animateRouteEntry(landmark, motion)
 })
 
 async function mountApplication() {

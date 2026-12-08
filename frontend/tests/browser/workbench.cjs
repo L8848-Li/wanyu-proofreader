@@ -154,8 +154,19 @@ async function catalogFits(page) {
     await page.screenshot({ path: path.join(output, 'narrow-empty-tasks.png') })
     await page.emulateMedia({ forcedColors: 'active' })
     assert.equal(await slips.isVisible(), false)
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate
+      Element.prototype.animate = function (...args) {
+        const animation = animate.apply(this, args)
+        if (animation.id === 'route-entry') window.lastEntryTarget = this
+        return animation
+      }
+    })
     await page.getByRole('link', { name: '查看待领取任务', exact: true }).click()
     await page.waitForURL('**/tasks?view=available')
+    await page.waitForFunction(() => window.lastEntryTarget?.matches('[data-route-panel]'))
+    const currentTab = page.locator('.task-view-tabs [aria-current="page"]')
+    assert.equal(await currentTab.textContent(), '待领取')
     await page.emulateMedia({ forcedColors: 'none' })
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(base + '/workspace')

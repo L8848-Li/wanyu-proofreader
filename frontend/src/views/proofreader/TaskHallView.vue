@@ -86,7 +86,7 @@
 
     <div v-if="actionError" class="alert alert-error" role="alert">{{ actionError }}</div>
 
-    <section aria-labelledby="project-list-title">
+    <section data-route-panel aria-labelledby="project-list-title">
       <div class="section-heading">
         <div>
           <h2 id="project-list-title">
