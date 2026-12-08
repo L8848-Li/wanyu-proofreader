@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -214,7 +215,8 @@ func (s *importService) uploadCSV(c *core.RequestEvent) error {
 	}
 
 	selectedColumn := strings.TrimSpace(c.Request.FormValue("pdf_page_column"))
-	if selectedColumn != "" {
+	toneConfig := c.Request.FormValue("tone_columns")
+	if selectedColumn != "" || toneConfig != "" {
 		if _, err := uploaded.Seek(0, io.SeekStart); err != nil {
 			return apis.NewBadRequestError("无法读取 CSV 表头。", err)
 		}
@@ -232,17 +234,38 @@ func (s *importService) uploadCSV(c *core.RequestEvent) error {
 		if err != nil {
 			return apis.NewBadRequestError(err.Error(), nil)
 		}
+		if toneConfig != "" {
+			normalized, pdfIndex, _, err := resolveCSVHeadersWithColumn(headers, selectedColumn)
+			if err != nil {
+				return apis.NewBadRequestError(err.Error(), nil)
+			}
+			columns, err := resolveCSVToneColumns(toneConfig, normalized, pdfIndex)
+			if err != nil {
+				return apis.NewBadRequestError(err.Error(), nil)
+			}
+			toneConfig = ""
+			if len(columns.names) > 0 {
+				if !inspectOnly {
+					return apis.NewBadRequestError("请先检查调值转换结果，再确认导入。", nil)
+				}
+				encoded, err := json.Marshal(columns.names)
+				if err != nil || len(encoded) > maxCSVInspectionBytes {
+					return apis.NewBadRequestError("选择的调值列过多，请减少列数后重试。", err)
+				}
+				toneConfig = string(encoded)
+			}
+		}
 	}
 
 	projectFileID, pdfPageLimit := s.primaryPDFSnapshot(projectID)
 	filter := fmt.Sprintf(
-		`project = %q && file_hash = %q && mode = "skip_invalid" && project_file = %q && csv_pdf_page_column = %q && status != "failed"`,
+		`project = %q && file_hash = %q && mode = "skip_invalid" && project_file = %q && csv_pdf_page_column = %q && csv_tone_columns = {:tones} && status != "failed"`,
 		projectID,
 		hash,
 		projectFileID,
 		selectedColumn,
 	)
-	existing, findErr := s.app.FindRecordsByFilter("import_jobs", filter, "-created", 1, 0)
+	existing, findErr := s.app.FindRecordsByFilter("import_jobs", filter, "-created", 1, 0, dbx.Params{"tones": toneConfig})
 	if findErr != nil {
 		logUpload("error", "dedup_lookup_failed", map[string]any{
 			"request_id": requestID,
@@ -298,6 +321,7 @@ func (s *importService) uploadCSV(c *core.RequestEvent) error {
 		"pdf_page_limit":        pdfPageLimit,
 		"pdf_snapshot_captured": true,
 		"csv_pdf_page_column":   selectedColumn,
+		"csv_tone_columns":      toneConfig,
 		"source_link":           sourceLink,
 	}
 	if sourceID != "" {
@@ -311,7 +335,7 @@ func (s *importService) uploadCSV(c *core.RequestEvent) error {
 	record.Set("source_file", file)
 	if err := form.Submit(); err != nil {
 		// A concurrent duplicate upload may have won the unique index race.
-		existing, findErr := s.app.FindRecordsByFilter("import_jobs", filter, "-created", 1, 0)
+		existing, findErr := s.app.FindRecordsByFilter("import_jobs", filter, "-created", 1, 0, dbx.Params{"tones": toneConfig})
 		if findErr != nil {
 			logUpload("error", "dedup_lookup_failed", map[string]any{
 				"request_id": requestID,

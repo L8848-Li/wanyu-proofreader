@@ -37,6 +37,8 @@ type csvCounters struct {
 }
 
 type csvInspection struct {
+	ToneColumns      []string             `json:"tone_columns,omitempty"`
+	ToneCells        int                  `json:"tone_cells,omitempty"`
 	Encoding         string               `json:"encoding"`
 	Headers          []string             `json:"headers"`
 	PDFPageField     string               `json:"pdf_page_field"`
@@ -163,7 +165,14 @@ func (s *importService) processCSVInspection(work importWork) {
 		return
 	}
 
+	toneColumns, err := resolveCSVToneColumns(job.GetString("csv_tone_columns"), headers, pdfIndex)
+	if err != nil {
+		s.markFatal(work, "CSV_TONE_COLUMNS_INVALID", err.Error(), err)
+		return
+	}
+
 	inspection := csvInspection{
+		ToneColumns:      toneColumns.names,
 		Encoding:         encodingName,
 		Headers:          headers,
 		PDFPageField:     pdfPageField,
@@ -185,6 +194,7 @@ func (s *importService) processCSVInspection(work importWork) {
 			continue
 		}
 		line, _ := csvReader.FieldPos(0)
+		changed := toneColumns.apply(values)
 		page, validationErr := buildCSVPageWithLimit(headers, values, pdfIndex, line, pdfPageLimit)
 		if validationErr != nil {
 			inspection.InvalidRows++
@@ -200,6 +210,7 @@ func (s *importService) processCSVInspection(work importWork) {
 			continue
 		}
 		inspection.ValidRows++
+		inspection.ToneCells += changed
 		if inspection.MinPDFPage == 0 || page.pdfPage < inspection.MinPDFPage {
 			inspection.MinPDFPage = page.pdfPage
 		}
@@ -321,6 +332,12 @@ func (s *importService) processCSV(work importWork) {
 		return
 	}
 
+	toneColumns, err := resolveCSVToneColumns(job.GetString("csv_tone_columns"), headers, pdfIndex)
+	if err != nil {
+		s.markFatal(work, "CSV_TONE_COLUMNS_INVALID", err.Error(), err)
+		return
+	}
+
 	projectFileID := job.GetString("project_file")
 	pdfPageLimit := job.GetInt("pdf_page_limit")
 	if !job.GetBool("pdf_snapshot_captured") && job.GetString("inspection_json") != "" {
@@ -374,6 +391,7 @@ func (s *importService) processCSV(work importWork) {
 
 		line, _ := csvReader.FieldPos(0)
 		counters.total++
+		toneColumns.apply(values)
 		page, validationErr := buildCSVPageWithLimit(headers, values, pdfIndex, line, pdfPageLimit)
 		if validationErr != nil {
 			counters.processed++

@@ -9,10 +9,20 @@
           >
           <span v-else>项目总数暂不可用</span>
           <span
-            >项目校对完成 <strong>{{ hasLoadedPageStats ? pageStats.approved : '—' }}</strong
-            ><template v-if="hasLoadedPageStats"> · {{ approvedPct }}%</template></span
+            >项目校对完成
+            <strong>{{ hasLoadedPageStats ? pageStats.approved : '—' }}</strong><template
+              v-if="hasLoadedPageStats"
+            >
+              · {{ approvedPct }}%</template
+            ></span
           >
-          <span
+          <RouterLink
+            v-if="hasLoadedPageStats && pageStats.arbitration > 0"
+            :to="projectWorkflowTarget(projectId, 'arbitration', route.query)"
+          >
+            处理仲裁 · {{ pageStats.arbitration }} 条
+          </RouterLink>
+          <span v-else
             >项目待仲裁
             <strong>{{ hasLoadedPageStats ? pageStats.arbitration : '—' }}</strong></span
           >
@@ -384,8 +394,7 @@
           <td class="entry-progress-cell">
             <span :class="statusBadgeClass(pg.status)" class="badge">{{
               statusLabel(pg.status)
-            }}</span
-            ><small
+            }}</span><small
               >{{ pg.proofread_count || 0 }} /
               {{ project?.required_proofreads || 2 }} 份独立结果</small
             ><small v-if="pg.expand?.proofreader">{{
@@ -512,6 +521,7 @@ import AppFieldValue from '@/components/AppFieldValue.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppField from '@/components/AppField.vue'
 import AppDataTable from '@/components/AppDataTable.vue'
+import { projectWorkflowTarget } from '@/lib/projectWorkflow'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   batchReportNavigationQuery,

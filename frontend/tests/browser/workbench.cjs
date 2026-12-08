@@ -446,25 +446,24 @@ async function catalogFits(page) {
     )
     const managedName = managedRow.locator('.project-name-link')
     const managedAction = managedRow.getByRole('link', { name: /处理 \d+ 条待仲裁/ })
-    const managedSettings = managedRow.getByRole('link', {
-      name: `${project.name}：项目设置`,
+    const managedExport = managedRow.getByRole('link', {
+      name: `${project.name}：导出 CSV`,
       exact: true
     })
-    await managedSettings.waitFor()
+    await managedExport.waitFor()
     assert.deepEqual(await page.getByRole('columnheader').allTextContents(), [
       '项目',
       '待仲裁',
-      '校对中',
       '完成进度',
-      '操作'
+      '导出'
     ])
     await managedRow
       .locator('.project-created')
       .getByText(/创建于/)
       .waitFor()
     assert.equal(
-      await managedSettings.getAttribute('href'),
-      `/admin/projects/${project.id}/settings`
+      await managedExport.getAttribute('href'),
+      `/admin/projects/${project.id}?section=delivery&view=exports`
     )
     await page.screenshot({ path: path.join(output, 'desktop-managed-catalog.png') })
     await page.getByRole('button', { name: '筛选待仲裁项目', exact: true }).click()
@@ -476,7 +475,7 @@ async function catalogFits(page) {
     await page.goBack()
     await page.getByRole('button', { name: '全部', exact: true }).click()
     await page.waitForURL('**/admin')
-    await managedSettings.waitFor()
+    await managedExport.waitFor()
     const dashboardRequest = '**/api/fangji/project-insights?*'
     await page.route(dashboardRequest, (route) =>
       route.fulfill({ status: 503, json: { message: '合成测试：项目目录暂时不可用' } })
@@ -506,8 +505,8 @@ async function catalogFits(page) {
       'Mobile management actions do not need horizontal scrolling'
     )
     assert.equal(await managedAction.count(), 1)
-    assert.equal(await managedSettings.count(), 1)
-    for (const element of [managedName, managedAction, managedSettings]) {
+    assert.equal(await managedExport.count(), 1)
+    for (const element of [managedName, managedAction, managedExport]) {
       const bounds = await element.boundingBox()
       assert.ok(
         bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.y + bounds.height <= 845,

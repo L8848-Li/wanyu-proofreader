@@ -43,10 +43,17 @@ export async function readCsvColumns({ projectId, file, signal }) {
   })
 }
 
-export async function createCsvInspection({ projectId, file, sourceId = '', pdfPageColumn = '' }) {
+export async function createCsvInspection({
+  projectId,
+  file,
+  sourceId = '',
+  pdfPageColumn = '',
+  toneColumns = []
+}) {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('inspect_only', 'true')
+  if (toneColumns.length) formData.append('tone_columns', JSON.stringify(toneColumns))
   if (pdfPageColumn) formData.append('pdf_page_column', pdfPageColumn)
   if (sourceId) formData.append('source_id', sourceId)
   return pb.send(`/api/fangji/projects/${encodeURIComponent(projectId)}/imports/csv`, {

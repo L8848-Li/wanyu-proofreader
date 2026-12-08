@@ -146,6 +146,23 @@ async function api(endpoint, token, body, method = 'POST') {
     assert.equal(await panel.locator('tbody tr').count(), 50)
     await panel.scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(output, 'current-errors-desktop.png') })
+    await page.goto(base + `/admin/projects/${project.id}?section=materials&view=import&method=csv`)
+    await page.locator('input[type=file][accept=".csv"]').setInputFiles({
+      name: 'synthetic-tones.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('page,调值,编号\n1,53,123\n2,0,123\n3,ka53,123')
+    })
+    await page.getByRole('button', { name: '纯数字调值转上标（可选）' }).click()
+    await page.getByRole('checkbox', { name: '调值', exact: true }).check()
+    assert.equal(await page.getByRole('checkbox', { name: 'page', exact: true }).count(), 0)
+    await page.getByRole('button', { name: '检查 CSV', exact: true }).click()
+    await page.getByText(/共 2 格转换为上标/).waitFor()
+    await page.getByRole('button', { name: /查看预览样本/ }).click()
+    const preview = page.getByRole('region', { name: 'CSV 预检内容' })
+    await preview.getByText('⁵³', { exact: true }).waitFor()
+    await preview.getByText('ka53', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '确认导入', exact: true }).click()
+    await page.getByText('成功导入 3 条待校对任务。').waitFor()
     assert.deepEqual(pageErrors, [])
     await fs.writeFile(
       path.join(output, 'report.json'),

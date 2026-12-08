@@ -7,6 +7,8 @@ export function parseCsvInspection(value) {
       encoding: String(parsed.encoding || ''),
       headers: parsed.headers.map((header) => String(header)),
       pdfPageField: String(parsed.pdf_page_field || ''),
+      toneColumns: Array.isArray(parsed.tone_columns) ? parsed.tone_columns : [],
+      toneCells: Number(parsed.tone_cells || 0),
       totalRows: Number(parsed.total_rows || 0),
       validRows: Number(parsed.valid_rows || 0),
       invalidRows: Number(parsed.invalid_rows || 0),

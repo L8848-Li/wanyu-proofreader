@@ -47,6 +47,33 @@ const multiColumns=await api(root+'/columns',{token,body:form(multiple)})
 assert.deepEqual(multiColumns.page_column_candidates,['page','页码']);assert.equal(multiColumns.suggested_page_column,null)
 const explicit=await start(multiple,'页码');assert.equal((await wait(explicit.id)).success_count,1)
 await api(root,{token,body:form(text,'不存在'),status:400})
+// The import worker must format the entire CSV, including rows outside the preview.
+const toneCsv = ['page,单字调,连读调,编号,记音', ...Array.from({length: 24}, (_, i) =>
+  `${i + 1},${i === 1 ? '⁵³' : '53'},${i === 2 ? '5a' : '0'},123,ka53`),
+  '无效页码,53,21,123,ka53'].join('\n')
+function formatted(columns, status = 202) {
+  const body = form(toneCsv, 'page')
+  body.set('tone_columns', JSON.stringify(columns))
+  return api(root, {token, body, status})
+}
+const toneJob = await formatted(['连读调', '单字调'])
+const toneInspection = JSON.parse((await wait(toneJob.id)).inspection_json)
+assert.deepEqual(toneInspection.tone_columns, ['单字调', '连读调'])
+assert.equal(toneInspection.tone_cells, 46)
+assert.equal(toneInspection.preview.length, 20)
+assert.deepEqual(toneInspection.preview[0], {page:'1', 单字调:'⁵³', 连读调:'⁰', 编号:'123', 记音:'ka53'})
+assert.equal(toneInspection.preview[2].连读调, '5a')
+assert.equal((await formatted(['单字调', '连读调'], 200)).id, toneJob.id)
+assert.notEqual((await start(toneCsv, 'page')).id, toneJob.id)
+await formatted(['page'], 400)
+await formatted(['不存在'], 400)
+await api('/api/fangji/imports/'+toneJob.id+'/commit', {token, body:{}, status:202})
+const toneDone = await wait(toneJob.id)
+assert.equal(toneDone.status, 'completed_with_errors')
+assert.equal(toneDone.success_count, 24)
+const last = await api('/api/collections/pages/records?sort=-page_number&perPage=1&filter='+encodeURIComponent(`import_job="${toneJob.id}"`), {token})
+assert.equal(last.items[0].pdf_page, 24)
+assert.deepEqual(JSON.parse(last.items[0].ocr_row_json), {单字调:'⁵³', 连读调:'⁰', 编号:'123', 记音:'ka53'})
 // Resume an existing validated job using only its authenticated record URL.
 // Synthetic PDF metadata is sufficient here: this exercises CSV binding, not rendering.
 const resumeProject=await api('/api/fangji/projects',{token,body:{name:'CSV恢复确认 · 合成验收'},status:201})

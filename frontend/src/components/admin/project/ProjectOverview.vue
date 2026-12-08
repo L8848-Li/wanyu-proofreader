@@ -58,52 +58,57 @@
         </RouterLink>
       </section>
 
-      <p class="project-progress__scope text-sm text-muted">
-        各环节可同时推进。完成校对后，仍需分别核对来源、用途与接收记录。
-      </p>
-      <ul class="project-progress__stages" aria-label="项目环节与分工">
-        <li v-for="stage in workflow.stages" :key="stage.key" class="project-progress__stage">
-          <header class="project-progress__stage-heading">
-            <h3>{{ stage.title }}</h3>
-            <span class="project-progress__state" :data-stage-state="stage.state">
-              {{ stage.state_label }}
-            </span>
-          </header>
-          <p v-if="stage.role" class="project-progress__role">负责 · {{ stage.role }}</p>
-          <p v-if="stage.summary" class="project-progress__summary">{{ stage.summary }}</p>
-          <dl v-if="stage.metrics?.length" class="project-progress__facts">
-            <div v-for="metric in stage.metrics" :key="metric.key">
-              <dt>{{ metric.label }}</dt>
-              <dd>{{ formatCount(metric.count, metric.unit) }}</dd>
-            </div>
-          </dl>
-          <ul
-            v-if="stage.blockers?.length"
-            class="project-progress__blockers"
-            aria-label="待处理事项"
-          >
-            <li v-for="blocker in stage.blockers" :key="blocker.code">{{ blocker.message }}</li>
-          </ul>
-          <footer v-if="stage.actions?.length || stage.note" class="project-progress__stage-footer">
-            <div v-if="stage.actions?.length" class="project-progress__links">
-              <template v-for="action in stage.actions" :key="action.key">
-                <RouterLink
-                  v-if="actionTarget(action)"
-                  :to="actionTarget(action)"
-                  :aria-label="`${stage.title} · ${action.label}`"
-                  class="back-link"
-                >
-                  {{ action.label }}<AppIcon name="arrow" />
-                </RouterLink>
-              </template>
-            </div>
-            <details v-if="stage.note" class="project-progress__explanation">
-              <summary>统计说明</summary>
-              <p class="project-progress__note">{{ stage.note }}</p>
-            </details>
-          </footer>
-        </li>
-      </ul>
+      <AppDisclosure label="查看各环节进度与分工" lazy>
+        <p class="project-progress__scope text-sm text-muted">
+          各环节可同时推进。完成校对后，仍需分别核对来源、用途与接收记录。
+        </p>
+        <ul class="project-progress__stages" aria-label="项目环节与分工">
+          <li v-for="stage in workflow.stages" :key="stage.key" class="project-progress__stage">
+            <header class="project-progress__stage-heading">
+              <h3>{{ stage.title }}</h3>
+              <span class="project-progress__state" :data-stage-state="stage.state">
+                {{ stage.state_label }}
+              </span>
+            </header>
+            <p v-if="stage.role" class="project-progress__role">负责 · {{ stage.role }}</p>
+            <p v-if="stage.summary" class="project-progress__summary">{{ stage.summary }}</p>
+            <dl v-if="stage.metrics?.length" class="project-progress__facts">
+              <div v-for="metric in stage.metrics" :key="metric.key">
+                <dt>{{ metric.label }}</dt>
+                <dd>{{ formatCount(metric.count, metric.unit) }}</dd>
+              </div>
+            </dl>
+            <ul
+              v-if="stage.blockers?.length"
+              class="project-progress__blockers"
+              aria-label="待处理事项"
+            >
+              <li v-for="blocker in stage.blockers" :key="blocker.code">{{ blocker.message }}</li>
+            </ul>
+            <footer
+              v-if="stage.actions?.length || stage.note"
+              class="project-progress__stage-footer"
+            >
+              <div v-if="stage.actions?.length" class="project-progress__links">
+                <template v-for="action in stage.actions" :key="action.key">
+                  <RouterLink
+                    v-if="actionTarget(action)"
+                    :to="actionTarget(action)"
+                    :aria-label="`${stage.title} · ${action.label}`"
+                    class="back-link"
+                  >
+                    {{ action.label }}<AppIcon name="arrow" />
+                  </RouterLink>
+                </template>
+              </div>
+              <details v-if="stage.note" class="project-progress__explanation">
+                <summary>统计说明</summary>
+                <p class="project-progress__note">{{ stage.note }}</p>
+              </details>
+            </footer>
+          </li>
+        </ul>
+      </AppDisclosure>
     </template>
   </section>
 </template>
@@ -114,6 +119,7 @@ import { RouterLink } from 'vue-router'
 import { getProjectWorkflow } from '@/services/projectsService'
 import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
 import { getPbStatus } from '@/utils/pbErrors'
+import AppDisclosure from '@/components/AppDisclosure.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'

@@ -140,8 +140,11 @@ async function api(path, token, body) {
   // server export and all byte/field assertions below; only its UI entry moved.
   await page.goto(`${origin}/admin/projects/${project.id}?section=delivery&view=exports`)
   await page.getByRole('heading', { name: '核验结果 CSV', exact: true }).waitFor()
+  await page.getByRole('button', { name: '按条件导出来源与校对记录', exact: true }).click()
+  const downloadButton = page.getByRole('button', { name: '下载服务端导出文件', exact: true })
+  await downloadButton.waitFor({ state: 'visible' })
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: '下载服务端导出文件', exact: true }).click()
+  await downloadButton.click()
   const download = await downloadPromise
   const bytes = fs.readFileSync(await download.path())
   assert.deepEqual([...bytes.subarray(0, 3)], [239, 187, 191])

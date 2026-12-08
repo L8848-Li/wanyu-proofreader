@@ -113,7 +113,7 @@ const items = [
   { key: 'overview', label: '概览' },
   { key: 'materials', label: '材料' },
   { key: 'work', label: '校勘' },
-  { key: 'delivery', label: '交付' },
+  { key: 'delivery', label: '导出与交付' },
   { key: 'settings', label: '设置' }
 ]
 function target(item) {

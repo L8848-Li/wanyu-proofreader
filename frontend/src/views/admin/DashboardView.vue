@@ -167,9 +167,8 @@
           <tr>
             <th>项目</th>
             <th>待仲裁</th>
-            <th>校对中</th>
             <th>完成进度</th>
-            <th>操作</th>
+            <th>导出</th>
           </tr>
         </template>
         <tr
@@ -194,16 +193,11 @@
             <span class="project-mobile-label" aria-hidden="true">待仲裁</span>
             <RouterLink
               v-if="item.summary.arbitration"
-              :to="`/admin/projects/${item.project.id}?section=work&view=entries&status=${PAGE_STATUS.ARBITRATION}`"
+              :to="projectWorkflowTarget(item.project.id, 'arbitration')"
               class="attention-count"
               :aria-label="`${item.project.name}：处理 ${item.summary.arbitration} 条待仲裁`"
-              >{{ item.summary.arbitration }} 条 <AppIcon name="arrow"
+              >仲裁 {{ item.summary.arbitration }} 条 <AppIcon name="arrow"
             /></RouterLink>
-            <span v-else class="attention-clear">—</span>
-          </td>
-          <td class="admin-project-active">
-            <span class="project-mobile-label" aria-hidden="true">校对中</span>
-            <span v-if="item.summary.active">{{ item.summary.active }} 条</span>
             <span v-else class="attention-clear">—</span>
           </td>
           <td class="project-progress-cell">
@@ -230,10 +224,10 @@
           </td>
           <td class="admin-project-action-cell">
             <RouterLink
-              :to="`/admin/projects/${item.project.id}/settings`"
-              class="btn btn-quiet btn-sm project-settings-link"
-              :aria-label="`${item.project.name}：项目设置`"
-              ><AppIcon name="settings" />项目设置</RouterLink
+              :to="projectWorkflowTarget(item.project.id, 'delivery')"
+              class="btn btn-quiet btn-sm project-export-link"
+              :aria-label="`${item.project.name}：导出 CSV`"
+              >导出 CSV</RouterLink
             >
           </td>
         </tr>
@@ -264,7 +258,7 @@ import '@/styles/work-catalog.css'
 import { useAsyncResource } from '@/composables/useAsyncResource'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { PAGE_STATUS } from '@/constants/pageStatus'
+import { projectWorkflowTarget } from '@/lib/projectWorkflow'
 import {
   normalizeProjectInsightsQuery,
   toProjectInsightsRouteQuery
@@ -514,8 +508,7 @@ function formatDate(value) {
 .admin-project-identity {
   width: 39%;
 }
-.admin-project-attention,
-.admin-project-active {
+.admin-project-attention {
   width: 13%;
   white-space: nowrap;
   font-size: var(--text-sm);
@@ -560,7 +553,7 @@ function formatDate(value) {
 .admin-project-action-cell {
   white-space: nowrap;
 }
-.project-settings-link {
+.project-export-link {
   margin-inline-start: calc(-1 * var(--space-2));
 }
 @media (max-width: 640px) {
@@ -609,7 +602,7 @@ function formatDate(value) {
   .admin-catalog :deep(.admin-project-table tr) {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    grid-template-areas: 'identity identity' 'attention active' 'progress progress' 'actions actions';
+    grid-template-areas: 'identity identity' 'attention actions' 'progress progress';
     gap: var(--space-2) var(--space-3);
     padding: var(--space-3);
     border-bottom: 1px solid var(--line);
@@ -633,9 +626,6 @@ function formatDate(value) {
   .admin-project-attention {
     grid-area: attention;
   }
-  .admin-project-active {
-    grid-area: active;
-  }
   .project-progress-cell {
     grid-area: progress;
   }
@@ -651,7 +641,7 @@ function formatDate(value) {
   .attention-count {
     min-height: var(--control-height-sm);
   }
-  .project-settings-link {
+  .project-export-link {
     min-height: var(--control-height-touch);
   }
 }

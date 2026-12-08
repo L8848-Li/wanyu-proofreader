@@ -27,6 +27,8 @@ test('parses backend CSV inspection metadata safely', () => {
     encoding: 'UTF-8',
     headers: ['entry_id', 'page', 'word'],
     pdfPageField: 'page',
+    toneColumns: [],
+    toneCells: 0,
     totalRows: 3,
     validRows: 2,
     invalidRows: 1,

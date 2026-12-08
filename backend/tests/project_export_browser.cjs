@@ -65,6 +65,7 @@ async function main() {
       assert.ok(result.csv.includes('__wanyu_business_complete'))
     }
     console.log('PASS browser: retained verification all/completed actions download exact real-server CSV in their original modes')
+    await section.getByRole('button', { name: '按条件导出来源与校对记录' }).click()
     const csv = await download()
     assert.ok(csv.name.endsWith('.csv') && csv.name.includes('𠮷'))
     assert.deepEqual([...csv.bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf])
@@ -87,6 +88,7 @@ async function main() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
     await section.screenshot({ path: path.join(out, '03-mobile-download.png') })
     await open(fixture.emptyProject.id)
+    await section.getByRole('button', { name: '按条件导出来源与校对记录' }).click()
     await button.click()
     await section.getByRole('alert').filter({ hasText: '没有可导出的条目' }).waitFor()
     await section.screenshot({ path: path.join(out, '04-empty.png') })

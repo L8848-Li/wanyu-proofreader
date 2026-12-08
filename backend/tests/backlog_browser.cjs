@@ -117,7 +117,7 @@ async function main() {
     await search.fill('')
     await page.waitForFunction(() => document.querySelectorAll('#project-entries tbody tr').length === 4)
     // Existing verification download remains a real service operation.
-    await page.getByRole('navigation', { name: '项目工作区' }).getByRole('link', { name: '交付', exact: true }).click()
+    await page.getByRole('navigation', { name: '项目工作区' }).getByRole('link', { name: '导出与交付', exact: true }).click()
     const downloading = page.waitForEvent('download')
     await page.getByRole('button', { name: '全量 CSV（含状态）', exact: true }).click()
     assert.equal(await (await downloading).failure(), null)

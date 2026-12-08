@@ -19,6 +19,12 @@ import harness
 
 # Assertions a migration must satisfy while it is applied.
 SPECS = {
+    '1794442800_csv_tone_columns.js': {
+        'fields': ('import_jobs', {'csv_tone_columns': {'max': 524288}}),
+        'indexes': ['idx_import_jobs_tone_dedup'],
+        'unique_indexes': [('import_jobs', 'idx_import_jobs_tone_dedup',
+                            ('project', 'file_hash', 'mode', None, 'csv_pdf_page_column', 'csv_tone_columns'))],
+    },
     '1794442700_contribution_leaderboard.js': {
         'objects': [('table', 'contribution_preferences')],
         'indexes': ['idx_contribution_preferences_user', 'idx_verification_events_adoption_page'],

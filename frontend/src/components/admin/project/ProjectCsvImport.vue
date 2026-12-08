@@ -95,6 +95,26 @@
             <AppFieldValue :value="item.value" empty-label="空白" :font-notice="false" />
           </li>
         </ul>
+        <AppDisclosure
+          v-if="pdfPageColumn && toneColumnOptions.length"
+          class="mt-3"
+          :label="
+            selectedToneColumns.length
+              ? `纯数字调值转上标（已选 ${selectedToneColumns.length} 列）`
+              : '纯数字调值转上标（可选）'
+          "
+        >
+          <fieldset class="csv-tone-columns" :disabled="uploadingCsv">
+            <legend>哪些列的纯数字表示调值？</legend>
+            <p class="text-sm text-muted">
+              勾选后整列处理，如 53 → ⁵³、0 → ⁰。支持 1 至 6 位由 1–5 组成的数字或单个
+              0。含文字、音节或已有上标的单元格保留原写法。
+            </p>
+            <label v-for="name in toneColumnOptions" :key="name">
+              <input v-model="selectedToneColumns" type="checkbox" :value="name" />{{ name }}
+            </label>
+          </fieldset>
+        </AppDisclosure>
         <AppButton
           variant="primary"
           class="mt-3"
@@ -180,6 +200,10 @@
       >
         本次检查记录的页码列无法确认，请重新检查。
       </p>
+      <p v-if="csvInspection?.toneColumns.length" class="text-sm mt-2" role="status">
+        调值列「{{ csvInspection.toneColumns.join('、') }}」的可导入行中，共
+        {{ csvInspection.toneCells }} 格转换为上标。
+      </p>
       <dl v-if="csvInspection" class="csv-inspection-counts" aria-label="CSV 检查数量">
         <div>
           <dt>文件行数</dt>
@@ -232,14 +256,14 @@
           :disabled="uploadingCsv"
           @click="editPageColumn"
         >
-          更改页码列
+          更改列设置
         </AppButton>
         <span v-if="!csvSourceReady" class="text-sm text-muted">等待作业来源核对完成</span>
         <span
           v-if="canChangeColumn && !hasLocalDraft && !canReuseLocalFile"
           class="text-sm text-muted"
         >
-          更改页码列需重新选择原 CSV 并检查。
+          更改列设置需重新选择原 CSV 并检查。
         </span>
       </div>
       <AppButton
@@ -248,7 +272,7 @@
         class="mt-3"
         :disabled="uploadingCsv"
         @click="editPageColumn"
-        >更改页码列</AppButton
+        >更改列设置</AppButton
       >
       <RareCharacterNotice
         v-if="csvInspection"
@@ -424,6 +448,13 @@ const pageColumnInput = ref(null)
 const csvFile = ref(null)
 const csvColumns = ref(null)
 const pdfPageColumn = ref('')
+const selectedToneColumns = ref([])
+const toneColumnOptions = computed(() =>
+  (csvColumns.value?.headers || []).filter((name) => name !== pdfPageColumn.value)
+)
+watch(pdfPageColumn, (name) => {
+  selectedToneColumns.value = selectedToneColumns.value.filter((column) => column !== name)
+})
 const checkedLocalFile = ref(false)
 const hasLocalDraft = computed(() => Boolean(csvFile.value && !checkedLocalFile.value))
 const readingColumns = ref(false)
@@ -617,6 +648,7 @@ function clearCsvFile() {
   csvFile.value = null
   csvColumns.value = null
   pdfPageColumn.value = ''
+  selectedToneColumns.value = []
   checkedLocalFile.value = false
   readingColumns.value = false
   columnsError.value = ''
@@ -651,6 +683,7 @@ async function loadCsvColumns() {
   columnsError.value = ''
   csvColumns.value = null
   pdfPageColumn.value = ''
+  selectedToneColumns.value = []
   try {
     const result = await readCsvColumns({ projectId, file: csvFile.value, signal: request.signal })
     if (request.signal.aborted) return
@@ -779,7 +812,8 @@ async function uploadCsv() {
       projectId,
       file: csvFile.value,
       sourceId: sourceId.value,
-      pdfPageColumn: pdfPageColumn.value
+      pdfPageColumn: pdfPageColumn.value,
+      toneColumns: selectedToneColumns.value
     })
     if (generation !== csvPollGeneration) return
     checkedLocalFile.value = true
@@ -889,6 +923,19 @@ defineExpose({
 .csv-mapping-samples li > span:first-child {
   white-space: nowrap;
   color: var(--ink-muted);
+}
+.csv-tone-columns {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.csv-tone-columns label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: var(--space-4);
+  min-height: var(--control-height-touch);
+  overflow-wrap: anywhere;
 }
 .csv-inspection-title {
   margin: 0;

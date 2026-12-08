@@ -191,3 +191,15 @@ func TestInvalidUTF8IsNeverReplaced(t *testing.T) {
 		}
 	}
 }
+
+func TestRaiseNumericCell(t *testing.T) {
+	for input, want := range map[string]string{
+		" 533\t": " ⁵³³\t", "0": "⁰", "123455": "¹²³⁴⁵⁵",
+		"": "", "53³": "53³", "ka53": "ka53", "５３": "５３", "53,21": "53,21",
+		"2026": "2026", "6": "6", "@53": "@53", "1234555": "1234555", "³⁵": "³⁵",
+	} {
+		if got := RaiseNumericCell(input); got != want || RaiseNumericCell(got) != want {
+			t.Errorf("RaiseNumericCell(%q) = %q, want %q on each pass", input, got, want)
+		}
+	}
+}

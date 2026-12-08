@@ -351,3 +351,20 @@ func ConvertToneOnly(value string, legal []string, superscripts map[string]strin
 	end := len(strings.TrimRightFunc(value, unicode.IsSpace))
 	return Conversion{Text: value[:start] + raised + value[end:], Status: Exact, Tones: []string{core}}
 }
+
+// RaiseNumericCell applies the proofreader's manual formatting rule to an entire
+// cell in a column the manager declared as tone values.
+func RaiseNumericCell(value string) string {
+	digits := strings.TrimSpace(value)
+	if len(digits) == 0 || len(digits) > 6 {
+		return value
+	}
+	var raised strings.Builder
+	for _, digit := range digits {
+		if digits != "0" && (digit < '1' || digit > '5') {
+			return value
+		}
+		raised.WriteRune(superscriptCodepoints[digit-'0'])
+	}
+	return strings.Replace(value, digits, raised.String(), 1)
+}
