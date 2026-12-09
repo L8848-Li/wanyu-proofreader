@@ -44,14 +44,27 @@ import { pageFrameCurves } from '@/lib/pageFrameCurves'
 import { isImmersiveRoute } from '@/lib/workbenchNavigation'
 
 const route = useRoute()
+const fullscreenElement = shallowRef(null)
+const skipFrameTrail = shallowRef(false)
 const animateFrame = computed(
-  () => Boolean(route.name) && !isImmersiveRoute(route) && route.name !== 'FirstProjectPractice'
+  () =>
+    !skipFrameTrail.value &&
+    Boolean(route.name) &&
+    !isImmersiveRoute(route) &&
+    route.name !== 'FirstProjectPractice'
+)
+watch(
+  () => route.path,
+  () => {
+    skipFrameTrail.value = Boolean(fullscreenElement.value)
+  }
 )
 
 // A native fullscreen viewer paints above the document, including its modal layers.
-const fullscreenElement = shallowRef(null)
 function syncFullscreen() {
   fullscreenElement.value = document.fullscreenElement
+  // Moving the SVG can restart its CSS animation. Suppress it until the next route entry.
+  if (fullscreenElement.value) skipFrameTrail.value = true
 }
 onMounted(() => {
   syncFullscreen()

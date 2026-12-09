@@ -1,10 +1,97 @@
 const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
+const { installReviewRoutes } = require('./reviewFixture.cjs')
 
 async function fillLogin(page) {
   await page.getByLabel('昵称或邮箱', { exact: true }).fill('motion-fixture')
   await page.getByLabel('密码', { exact: true }).fill('MotionFixture123!')
+}
+
+async function checkProjectPdfFullscreen(page) {
+  const pdf = Buffer.from(
+    (await fs.readFile(path.join(__dirname, '../fixtures/review-pdf.base64'), 'utf8')).trim(),
+    'base64'
+  )
+  const project = 'project1'
+  const auth = {
+    token: `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64')}.fixture`,
+    record: { id: 'frame-fixture', role: 'user', name: '合成管理员' }
+  }
+  await installReviewRoutes(page)
+  await page.addInitScript(
+    (auth) => localStorage.setItem('pocketbase_auth', JSON.stringify(auth)),
+    auth
+  )
+  await page.route('**/api/collections/users/auth-refresh', (route) =>
+    route.fulfill({ json: auth })
+  )
+  await page.route('**/api/fangji/access-context', (route) =>
+    route.fulfill({ json: { managedProjectIds: [project], proofreadingProjectIds: [] } })
+  )
+  await page.route(`**/api/fangji/projects/${project}`, (route) =>
+    route.fulfill({ json: { id: project, name: '合成项目', capabilities: { canManage: true } } })
+  )
+  await page.route('**/api/collections/project_files/records?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 'file1',
+            collectionName: 'project_files',
+            project,
+            file: 'synthetic.pdf',
+            page_count: 2,
+            status: 'ready',
+            is_primary: true
+          }
+        ]
+      }
+    })
+  )
+  await page.route('**/api/files/token', (route) => route.fulfill({ json: { token: 'fixture' } }))
+  await page.route('**/api/files/project_files/file1/synthetic.pdf?*', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: pdf })
+  )
+  await page.goto(
+    `${process.env.REVIEW_BASE_URL}/admin/projects/${project}?section=materials&view=import&method=pdf`
+  )
+  const frame = page.locator('.page-frame')
+  await frame.locator('.trail-gold').evaluate(async (el) => {
+    const [animation] = el.getAnimations()
+    await animation.finished
+  })
+  await page.getByRole('button', { name: '预览原文', exact: true }).click()
+  const viewer = page.locator('.pdf-viewer')
+  await viewer.locator('.pdf-canvas').waitFor()
+  await viewer.getByText('显示选项', { exact: true }).click()
+  await viewer.getByRole('button', { name: '全屏', exact: true }).click()
+  await page.waitForFunction(() =>
+    document.fullscreenElement?.matches('.pdf-viewer:has(> .page-frame--fullscreen)')
+  )
+  assert.equal(await frame.count(), 1, 'one frame in fullscreen')
+  assert.equal(
+    await frame.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+    'the fullscreen frame is static'
+  )
+
+  await viewer.getByRole('button', { name: '退出全屏', exact: true }).click()
+  await page.waitForFunction(
+    () => !document.fullscreenElement && document.querySelector('.framed-page > .page-frame')
+  )
+  assert.equal(await frame.count(), 1, 'one frame after exiting fullscreen')
+  assert.equal(
+    await frame.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+    'exiting fullscreen stays static'
+  )
+
+  await page.getByRole('link', { name: '工作台', exact: true }).click()
+  await page.waitForURL('**/workspace')
+  assert.equal(await frame.locator('.trail-gold').evaluate((el) => el.getAnimations().length), 1)
+  console.log('PASS: project PDF fullscreen preserves one static frame on entry and exit')
 }
 
 async function main() {
@@ -133,6 +220,8 @@ async function main() {
     await register.tap()
     assert.equal(await register.evaluate((el) => getComputedStyle(el).scale), 'none')
     console.log('PASS: route entry, landmark focus, mouse hover/reset, reduced motion and touch')
+
+    await checkProjectPdfFullscreen(await browser.newPage({ reducedMotion: 'no-preference' }))
   } finally {
     await browser.close()
   }
