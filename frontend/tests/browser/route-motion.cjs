@@ -25,10 +25,17 @@ async function main() {
     const frame = page.locator('.page-frame')
     await page.getByRole('heading', { name: '登录', exact: true }).waitFor()
     const loginFrame = await frame.elementHandle()
-    assert.match(
-      await frame.locator('.frame-trail').evaluate((el) => getComputedStyle(el).animationName),
-      /frame-circuit/
-    )
+    const travel = await frame.locator('.trail-gold').evaluate((el) => {
+      const [animation] = el.getAnimations()
+      animation.pause()
+      animation.currentTime = 0
+      const start = parseFloat(getComputedStyle(el).strokeDashoffset)
+      animation.currentTime = animation.effect.getTiming().duration / 2
+      const middle = parseFloat(getComputedStyle(el).strokeDashoffset)
+      animation.play()
+      return Math.abs(middle - start)
+    })
+    assert.ok(travel > 40, 'the highlight travels around the frame')
     const login = page.getByRole('button', { name: '登录', exact: true })
     await login.hover()
     assert.ok(await login.isDisabled())
