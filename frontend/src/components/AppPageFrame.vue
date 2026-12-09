@@ -1,39 +1,59 @@
 <template>
   <div class="framed-page">
-    <div :key="route.path" class="page-frame" aria-hidden="true">
-      <svg class="frame-rails" width="100%" height="100%" fill="none" focusable="false">
-        <defs>
-          <linearGradient id="page-frame-metal" x2="100%" y2="68%">
-            <stop stop-color="var(--podium-green)" />
-            <stop offset=".28" stop-color="var(--frame-brass)" />
-            <stop offset=".45" stop-color="var(--podium-gold)" />
-            <stop offset=".62" stop-color="var(--frame-brass)" />
-            <stop offset="1" stop-color="var(--podium-green)" />
-          </linearGradient>
-          <g id="page-frame-fold" stroke="var(--frame-brass)" stroke-width=".8">
-            <path v-for="fold in folds" :key="fold" :d="fold" />
-          </g>
-        </defs>
-        <rect class="frame-rim" />
-        <rect class="frame-hairline" />
-        <use href="#page-frame-fold" />
-        <g transform="rotate(180)" class="frame-opposite-fold">
+    <Teleport :to="fullscreenElement || 'body'" :disabled="!fullscreenElement">
+      <div
+        :key="route.path"
+        class="page-frame"
+        :class="{ 'page-frame--fullscreen': fullscreenElement }"
+        aria-hidden="true"
+      >
+        <svg class="frame-rails" width="100%" height="100%" fill="none" focusable="false">
+          <defs>
+            <linearGradient id="page-frame-metal" x2="100%" y2="68%">
+              <stop stop-color="var(--podium-green)" />
+              <stop offset=".28" stop-color="var(--frame-brass)" />
+              <stop offset=".45" stop-color="var(--podium-gold)" />
+              <stop offset=".62" stop-color="var(--frame-brass)" />
+              <stop offset="1" stop-color="var(--podium-green)" />
+            </linearGradient>
+            <g id="page-frame-fold" stroke="var(--frame-brass)" stroke-width=".8">
+              <path v-for="fold in folds" :key="fold" :d="fold" />
+            </g>
+          </defs>
+          <rect class="frame-rim" />
+          <rect class="frame-hairline" />
           <use href="#page-frame-fold" />
-        </g>
-        <rect v-if="!staticFrame" class="frame-trail" pathLength="100" />
-      </svg>
-    </div>
+          <g transform="rotate(180)" class="frame-opposite-fold">
+            <use href="#page-frame-fold" />
+          </g>
+          <rect v-if="animateFrame" class="frame-trail" pathLength="100" />
+        </svg>
+      </div>
+    </Teleport>
     <slot />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onBeforeUnmount, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { isImmersiveRoute } from '@/lib/workbenchNavigation'
 
 const route = useRoute()
-const staticFrame = computed(() => isImmersiveRoute(route) || route.name === 'FirstProjectPractice')
+const animateFrame = computed(
+  () => Boolean(route.name) && !isImmersiveRoute(route) && route.name !== 'FirstProjectPractice'
+)
+
+// A native fullscreen viewer paints above the document, including its modal layers.
+const fullscreenElement = shallowRef(null)
+function syncFullscreen() {
+  fullscreenElement.value = document.fullscreenElement
+}
+onMounted(() => {
+  syncFullscreen()
+  document.addEventListener('fullscreenchange', syncFullscreen)
+})
+onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFullscreen))
 
 // The corner opens into fine strands where the top rail turns down the side.
 const folds = Array.from({ length: 8 }, (_, index) => {
@@ -47,8 +67,16 @@ const folds = Array.from({ length: 8 }, (_, index) => {
 .framed-page {
   position: relative;
   display: flow-root;
-  isolation: isolate;
   min-width: 0;
+  min-height: 100svh;
+}
+
+.app-shell .framed-page {
+  min-height: calc(100svh - var(--shell-header));
+}
+
+.app-shell--immersive .framed-page {
+  min-height: 0;
 }
 
 .app-shell--immersive .page-frame {
@@ -59,9 +87,14 @@ const folds = Array.from({ length: 8 }, (_, index) => {
   --frame-brass: #a78245;
   position: absolute;
   inset: var(--space-2);
-  z-index: var(--z-backdrop);
+  z-index: var(--z-page-frame);
   border-radius: var(--radius-panel);
   pointer-events: none;
+}
+
+.page-frame.page-frame--fullscreen {
+  position: fixed;
+  inset: 0;
 }
 
 .frame-rails {

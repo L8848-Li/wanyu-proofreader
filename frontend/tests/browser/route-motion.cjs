@@ -23,6 +23,7 @@ async function main() {
     })
     await page.goto(process.env.REVIEW_BASE_URL + '/login')
     const frame = page.locator('.page-frame')
+    await page.getByRole('heading', { name: '登录', exact: true }).waitFor()
     const loginFrame = await frame.elementHandle()
     assert.match(
       await frame.locator('.frame-trail').evaluate((el) => getComputedStyle(el).animationName),
@@ -86,8 +87,24 @@ async function main() {
 
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto(process.env.REVIEW_BASE_URL + '/learn/first-project')
-    await frame.waitFor()
+    await page.getByRole('heading', { name: '校对你的第一条词条' }).waitFor()
     assert.equal(await frame.locator('.frame-trail').count(), 0)
+    await page.getByRole('button', { name: '从头重练' }).click()
+    await page.getByRole('dialog').waitFor()
+    const layerOrder = await frame.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const x = box.left + 3
+      const y = Math.min(innerHeight / 2, box.bottom - 16)
+      const underneath = document.elementFromPoint(x, y)?.closest('.modal-backdrop')
+      // Temporarily include the decorative layer in hit testing to check paint order.
+      el.style.pointerEvents = 'auto'
+      const onTop = el.contains(document.elementFromPoint(x, y))
+      el.style.removeProperty('pointer-events')
+      return { passesThrough: Boolean(underneath), onTop }
+    })
+    assert.deepEqual(layerOrder, { passesThrough: true, onTop: true })
+    await page.getByRole('button', { name: '保留进度' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.goto(process.env.REVIEW_BASE_URL + '/tests/fixtures/reka-controls.html')
     const compact = page.getByRole('button', { name: '保存', exact: true })
     const compactElement = await compact.elementHandle()

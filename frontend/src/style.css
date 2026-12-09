@@ -159,6 +159,7 @@
   --z-sticky: 100;
   --z-overlay: 400;
   --z-modal: 500;
+  --z-page-frame: calc(var(--z-modal) + 1);
   --danger-bg: #f9e8e5;
   --danger-border: #dfb3ac;
   --danger-ink: #842f38;
