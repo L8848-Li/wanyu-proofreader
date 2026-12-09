@@ -46,7 +46,9 @@
           </div>
         </details>
       </header>
-      <div class="app-page"><slot /></div>
+      <div class="app-page">
+        <AppPageFrame><slot /></AppPageFrame>
+      </div>
     </div>
     <AppModal :open="navigationOpen" title-id="app-navigation-title" @close="navigationOpen = false"
       ><h2 id="app-navigation-title" class="sr-only">导航</h2>
@@ -139,6 +141,7 @@
   </div>
 </template>
 <script setup>
+import AppPageFrame from '@/components/AppPageFrame.vue'
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'

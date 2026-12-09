@@ -22,6 +22,12 @@ async function main() {
       }
     })
     await page.goto(process.env.REVIEW_BASE_URL + '/login')
+    const frame = page.locator('.page-frame')
+    const loginFrame = await frame.elementHandle()
+    assert.match(
+      await frame.locator('.frame-trail').evaluate((el) => getComputedStyle(el).animationName),
+      /frame-circuit/
+    )
     const login = page.getByRole('button', { name: '登录', exact: true })
     await login.hover()
     assert.ok(await login.isDisabled())
@@ -53,6 +59,8 @@ async function main() {
       window.routeEntries.some((a) => a.effect.target.matches('.auth-content'))
     )
     assert.equal(await page.evaluate(() => document.activeElement.id), 'main-content')
+    assert.equal(await loginFrame.evaluate((el) => el.isConnected), false)
+    assert.equal(await frame.count(), 1)
     await page.evaluate(() => {
       const animation = window.routeEntries.at(-1)
       animation.pause()
@@ -62,6 +70,10 @@ async function main() {
     await page.evaluate(() => window.routeEntries.at(-1).play())
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(
+      await frame.locator('.frame-trail').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    )
     const before = await page.evaluate(() => window.routeEntries.length)
     await page.getByRole('link', { name: '直接登录' }).click()
     await login.waitFor()
@@ -73,6 +85,9 @@ async function main() {
     assert.equal(await page.evaluate(() => window.routeEntries.length), before)
 
     await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(process.env.REVIEW_BASE_URL + '/learn/first-project')
+    await frame.waitFor()
+    assert.equal(await frame.locator('.frame-trail').count(), 0)
     await page.goto(process.env.REVIEW_BASE_URL + '/tests/fixtures/reka-controls.html')
     const compact = page.getByRole('button', { name: '保存', exact: true })
     const compactElement = await compact.elementHandle()

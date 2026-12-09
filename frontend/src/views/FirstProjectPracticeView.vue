@@ -344,6 +344,7 @@ function reset() {
 <style scoped>
 .first-practice {
   max-width: 64rem;
+  padding-inline: var(--space-5);
 }
 .practice-back,
 .practice-source summary {

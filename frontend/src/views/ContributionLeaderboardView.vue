@@ -97,8 +97,19 @@
               <th scope="col" class="contribution-number">被采纳<wbr />次数</th>
             </tr>
           </template>
-          <tr v-for="(entry, index) in board.items" :key="index">
-            <td class="contribution-rank">{{ entry.rank }}</td>
+          <tr
+            v-for="(entry, index) in board.items"
+            :key="index"
+            :data-podium="entry.rank <= 3 ? entry.rank : undefined"
+          >
+            <td class="contribution-rank">
+              <template v-if="entry.rank <= 3">
+                <ContributionRankWaves :rank="entry.rank" />
+                <span class="podium-numeral">{{ String(entry.rank).padStart(2, '0') }}</span>
+              </template>
+              <span v-else-if="entry.rank <= 10" class="rank-ink">{{ entry.rank }}</span>
+              <template v-else>{{ entry.rank }}</template>
+            </td>
             <th scope="row" class="contribution-name">
               {{
                 (entry.isMe && visibility === 'anonymous' ? '' : entry.displayName) || '匿名校对员'
@@ -136,6 +147,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AppButton from '@/components/AppButton.vue'
+import ContributionRankWaves from '@/components/ContributionRankWaves.vue'
 import AppDataTable from '@/components/AppDataTable.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppStatusPanel from '@/components/AppStatusPanel.vue'
@@ -227,6 +239,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.container.contribution-page {
+  padding-block: var(--space-6);
+}
+
 .visibility-controls,
 .visibility-form {
   display: flex;
@@ -245,12 +261,88 @@ onMounted(() => {
 
 .contribution-table {
   padding: var(--space-2);
+  color: var(--gray-900);
 }
 
 .contribution-rank {
-  width: 4.5rem;
+  width: 5.75rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* The dark champion banner keeps its inks in both page themes. */
+[data-podium='1'] {
+  --rank-ground: var(--podium-green);
+  --rank-wash: #1f5648;
+  --rank-metal: var(--podium-gold);
+  --rank-type: #fff6dc;
+  --rank-flare: #fff0bb;
+  --rank-size: 2.9rem;
+}
+
+[data-podium='2'] {
+  --rank-ground: var(--info-bg);
+  --rank-wash: color-mix(in srgb, var(--info-border) 58%, var(--info-bg));
+  --rank-metal: var(--info-ink);
+  --rank-type: var(--info-ink-deep);
+  --rank-flare: var(--info-ink);
+  --rank-size: 2.25rem;
+}
+
+[data-podium='3'] {
+  --rank-ground: var(--warn-hot-bg);
+  --rank-wash: color-mix(in srgb, var(--warn-hot-border) 48%, var(--warn-hot-bg));
+  --rank-metal: var(--warn-hot-ink);
+  --rank-type: var(--warn-hot-ink-deep);
+  --rank-size: 1.95rem;
+}
+
+[data-podium] {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    105deg,
+    var(--rank-ground) 18%,
+    var(--rank-wash) 62%,
+    var(--rank-ground)
+  );
+}
+
+[data-podium] > :is(th, td) {
+  background: transparent;
+  color: var(--rank-type);
+  border-bottom: 2px solid var(--surface);
+}
+
+[data-podium] > .contribution-rank {
+  box-shadow: inset 3px 0 var(--rank-metal);
+}
+
+.podium-numeral {
+  display: inline-block;
+  font: italic 700 var(--rank-size) / 1 var(--font-display);
+  letter-spacing: -0.07em;
+  color: var(--rank-metal);
+}
+
+[data-podium='1'] .contribution-name {
+  font-size: var(--text-lg);
+}
+
+[data-podium] .contribution-name .text-muted {
+  color: inherit;
+  font-weight: 400;
+}
+
+.rank-ink {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  .podium-numeral {
+    color: CanvasText;
+  }
 }
 
 .contribution-number {
@@ -280,8 +372,12 @@ onMounted(() => {
   }
 
   .contribution-table .contribution-rank {
-    width: 2.5rem;
+    width: 3.25rem;
     padding-inline: var(--space-1);
+  }
+
+  .podium-numeral {
+    font-size: calc(var(--rank-size) * 0.78);
   }
 
   .contribution-number {
