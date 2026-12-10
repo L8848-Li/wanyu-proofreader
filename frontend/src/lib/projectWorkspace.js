@@ -1,7 +1,7 @@
 const views = {
   overview: ['summary'],
   materials: ['import', 'batches'],
-  work: ['entries', 'queue', 'checks', 'normalization', 'tone'],
+  work: ['entries', 'queue', 'checks', 'normalization', 'tone', 'source-feedback'],
   delivery: ['exports', 'process']
 }
 
@@ -43,7 +43,8 @@ export function projectWorkspaceSubviews(projectId, section) {
         { key: 'queue', label: '待办队列' },
         { key: 'checks', label: '质量检查' },
         { key: 'normalization', label: '拼音整理' },
-        { key: 'tone', label: '调值上标' }
+        { key: 'tone', label: '调值上标' },
+        { key: 'source-feedback', label: '原文定位反馈' }
       ],
       delivery: [
         { key: 'exports', label: '工作文件' },

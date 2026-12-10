@@ -46,6 +46,10 @@
           :refresh-ledger="loadLedger"
         />
       </div>
+      <ProjectPanels.SourceFeedbackReview
+        v-if="location.section === 'work' && location.view === 'source-feedback'"
+        :project-id="projectId"
+      />
       <ProjectWorkQueue
         v-if="location.section === 'work' && location.view === 'queue'"
         :project-id="projectId"

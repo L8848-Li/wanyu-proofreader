@@ -229,6 +229,15 @@ export async function releaseTaskLease(pageId, leaseToken) {
   })
 }
 
+export function sendSourceFeedback(pageId, body, signal) {
+  return pb.send(`/api/fangji/pages/${encodeURIComponent(pageId)}/source-feedback`, {
+    method: 'POST',
+    body,
+    signal,
+    requestKey: null
+  })
+}
+
 export async function returnToSource(pageId, { reason, basis }) {
   return pb.send(`/api/fangji/pages/${encodeURIComponent(pageId)}/return-to-source`, {
     method: 'POST',

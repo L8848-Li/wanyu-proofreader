@@ -19,3 +19,10 @@ OCR currently creates one record per physical text line. The ALPHA label and
 following lines are separate records, not evidence of automatic multiline entry
 grouping. Continuous multiple-box behavior is tested separately with synthetic
 cells. `marker^2` and `water_H2O` are ASCII strings, not typographic glyph tests.
+
+`two-headwords.pdf` is a synthetic grayscale scan with two entries headed 食
+in the left column and three unrelated entries in the right column. The second
+食 has the two-line gloss 供人日常食用的 / 各种食物. Both pages display the same
+pixels. Page 2 stores the scan sideways and sets /Rotate 90. Both have a
+CropBox offset from the MediaBox. The fixture contains rasterized synthetic
+labels and no embedded font, source text layer, or private material.

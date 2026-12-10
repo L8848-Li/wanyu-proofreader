@@ -900,7 +900,10 @@ regression(
             entryId,
             physicalPage: 5,
             assetKey: descriptor.key,
-            rect: { x: 0.1, y: entryId === 'first' ? 0.2 : 0.4, width: 0.7, height: 0.1 }
+            rect:
+              entryId === 'scanned-no-match'
+                ? null
+                : { x: 0.1, y: entryId === 'first' ? 0.2 : 0.4, width: 0.7, height: 0.1 }
           }
     let assetReads = 0
     const fixture = evaluate('composables/useProjectPdf.js', ['useProjectPdf'], {
@@ -978,6 +981,14 @@ regression(
         snapshot,
         'reloading source does not modify the entry'
       )
+      page.value = { ...page.value, id: 'scanned-no-match' }
+      await api.resolveProjectPdf()
+      assert.equal(
+        api.currentPdfPage.value,
+        5,
+        'a scanned entry without a match opens its own full page'
+      )
+      assert.equal(api.assetRegion.value.rect, null)
     } finally {
       fixture.dispose()
     }

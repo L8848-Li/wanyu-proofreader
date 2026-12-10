@@ -12,6 +12,7 @@
     }"
     :style="viewportStyle"
     @pointerdown="onOutsidePointer"
+    @keydown="sourceShortcut"
     @click="onNavigationInteraction"
     @change="onNavigationInteraction"
   >
@@ -155,7 +156,91 @@
               </button>
             </div>
           </template>
+          <template #position-tools>
+            <SourcePositionFeedback
+              v-if="canCorrect"
+              :editing="Boolean(repairMode)"
+              :key="page.id + displayedAssetKey"
+              :entry-id="page.id"
+              :physical-page="currentPdfPage"
+              :asset-key="displayedAssetKey"
+              :feedback-basis="(localSelection && selected?.feedbackBasis) || feedbackBasis"
+              :lease-token="positionLease"
+              :current-rect="visibleSourceRegion?.rect"
+              :suggestion="localSelection?.rect"
+              @edit="beginRepair"
+              @sent="positionNotice = '定位反馈已发送。'"
+              @recheck="recheckSource"
+            />
+            <button
+              v-if="currentPdfPage !== allowedPdfPages[0] && !hasSourceRegion"
+              type="button"
+              class="pdf-tool"
+              @click="returnToEntry"
+            >
+              返回本条
+            </button>
+          </template>
+          <template #position-status>
+            <div v-if="canCorrect && repairMode" class="source-position-controls">
+              <p role="status">{{ repairHint }}</p>
+              <div>
+                <button
+                  v-if="repairMode !== 'draw'"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  @click="repairMode = 'draw'"
+                >
+                  重新手画
+                </button>
+                <button
+                  v-if="workingRect && repairMode !== 'line'"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  @click="repairMode = 'line'"
+                >
+                  补一行
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  :disabled="!workingRect"
+                  @click="selectRect(workingRect)"
+                >
+                  查看修正局部
+                </button>
+                <button type="button" class="btn btn-quiet btn-sm" @click="cancelRepair">
+                  取消
+                </button>
+              </div>
+            </div>
+            <p v-else-if="positionNotice" class="source-finding-note text-sm" role="status">
+              {{ positionNotice }}
+            </p>
+          </template>
+          <template #page-overlay="{ rotation }">
+            <SourcePositionOverlay
+              v-if="canCorrect && (repairMode || candidates.length)"
+              :candidates="candidates"
+              :rotation="rotation"
+              :mode="repairMode"
+              :rect="workingRect"
+              @select="selectRect"
+              @change="updateRepair"
+            />
+          </template>
           <template #display-help>
+            <button
+              v-if="canCorrect && !repairMode"
+              type="button"
+              class="pdf-tool"
+              @click="openRepairMenu"
+            >
+              修正定位框
+            </button>
+            <p class="source-recall-note">
+              Alt + PageUp 查看本条整页，Alt + PageDown 查看下一页，Alt + Home 返回本条。
+            </p>
             <p class="source-recall-note" role="note">已经下载的副本无法收回。</p>
           </template>
         </PdfSinglePageViewer>
@@ -265,6 +350,9 @@ import '@/editor-experience.css'
 import { clampSourceWidth, editorPreferenceKey, readEditorPreference } from '@/lib/editorExperience'
 import { currentUserId } from '@/services/authService'
 import PdfSinglePageViewer from '@/components/editor/PdfSinglePageViewer.vue'
+import SourcePositionOverlay from '@/components/editor/SourcePositionOverlay.vue'
+import SourcePositionFeedback from '@/components/editor/SourcePositionFeedback.vue'
+import { matchingSourceRegion, normalizedSourceRect } from '@/lib/sourceRegion'
 import AppIcon from '@/components/AppIcon.vue'
 import { useProjectPdf } from '@/composables/useProjectPdf'
 import {
@@ -280,6 +368,7 @@ const props = defineProps({
   page: { type: Object, default: null },
   loading: { type: Boolean, default: false },
   pdfEnabled: { type: Boolean, default: true },
+  positionLease: { type: String, default: '' },
   watermarkUserId: { type: String, default: '' },
   returnTo: { type: String, default: '' },
   returnLabel: { type: String, default: '返回' },
@@ -443,6 +532,8 @@ const {
   allowedPdfPages,
   pdfUrl,
   pdfViewerKey,
+  pdfAssetKey,
+  feedbackBasis,
   pageImage,
   entryRegion,
   assetRegion,
@@ -477,17 +568,157 @@ function reloadSource() {
 
 const findingSource = ref(null)
 const preferLocalSource = ref(true)
-const hasSourceRegion = computed(() =>
-  Boolean(entryRegion.value && entryRegion.value.entryId === props.page?.id)
+const displayedAssetKey = computed(() => pageImage.value?.assetId || pdfAssetKey.value)
+const onEntryPage = computed(() => currentPdfPage.value === allowedPdfPages.value[0])
+const canCorrect = computed(() =>
+  Boolean(
+    props.positionLease &&
+    props.pdfEnabled &&
+    !props.loading &&
+    !pdfLoading.value &&
+    pdfUrl.value &&
+    !pdfError.value &&
+    onEntryPage.value &&
+    displayedAssetKey.value &&
+    feedbackBasis.value
+  )
 )
-const visibleSourceRegion = computed(() =>
-  preferLocalSource.value &&
-  hasSourceRegion.value &&
-  assetRegion.value?.entryId === props.page?.id &&
-  assetRegion.value?.physicalPage === currentPdfPage.value
-    ? assetRegion.value
+const selected = ref(null)
+const repairMode = ref('')
+const repairBasis = ref('')
+const workingRect = ref(null)
+const positionNotice = ref('')
+const localSelection = computed(() =>
+  canCorrect.value
+    ? matchingSourceRegion(
+        selected.value,
+        props.page?.id,
+        currentPdfPage.value,
+        displayedAssetKey.value
+      )
     : null
 )
+const candidates = computed(() =>
+  assetRegion.value?.entryId === props.page?.id && onEntryPage.value
+    ? assetRegion.value?.candidates || []
+    : []
+)
+const hasSourceRegion = computed(() =>
+  Boolean(
+    (entryRegion.value?.entryId === props.page?.id && entryRegion.value?.rect) ||
+    (selected.value &&
+      selected.value.entryId === props.page?.id &&
+      (!onEntryPage.value || localSelection.value))
+  )
+)
+const visibleSourceRegion = computed(() => {
+  if (!preferLocalSource.value || !onEntryPage.value || repairMode.value) return null
+  if (localSelection.value) return localSelection.value
+  const shared = assetRegion.value
+  return shared?.entryId === props.page?.id &&
+    shared?.physicalPage === currentPdfPage.value &&
+    shared?.rect
+    ? shared
+    : null
+})
+const repairHint = computed(
+  () =>
+    ({
+      draw: '在整页上拖出词头和释义的范围。',
+      line: '点选漏行外缘，将它纳入当前框。',
+      adjust: '拖动框边，保留完整文字和附标。'
+    })[repairMode.value]
+)
+function beginRepair() {
+  if (!canCorrect.value) return
+  sourcePanel.value?.focus({ preventScroll: true })
+  workingRect.value = localSelection.value?.rect || assetRegion.value?.rect || null
+  repairBasis.value = (localSelection.value && selected.value?.feedbackBasis) || feedbackBasis.value
+  repairMode.value = workingRect.value ? 'adjust' : 'draw'
+  positionNotice.value = ''
+}
+function openRepairMenu(event) {
+  const menu = event.currentTarget.closest('details')
+  if (menu) menu.open = false
+  beginRepair()
+}
+function updateRepair(rect) {
+  if (!canCorrect.value) return
+  workingRect.value = rect
+  repairMode.value = 'adjust'
+}
+function cancelRepair() {
+  repairMode.value = ''
+  repairBasis.value = ''
+  workingRect.value = null
+}
+function selectRect(rect) {
+  if (!canCorrect.value) return
+  const suggestion = normalizedSourceRect(rect)
+  if (!suggestion) return
+  selected.value = {
+    entryId: props.page.id,
+    physicalPage: currentPdfPage.value,
+    assetKey: displayedAssetKey.value,
+    feedbackBasis: repairBasis.value || feedbackBasis.value,
+    rect: suggestion
+  }
+  const focusInSource = sourcePanel.value?.contains(document.activeElement)
+  cancelRepair()
+  preferLocalSource.value = true
+  positionNotice.value = '正在查看我的定位，可通过「定位反馈」提交给管理员。'
+  // The selected candidate or apply button leaves the DOM with the full page.
+  if (focusInSource)
+    nextTick(() => {
+      if (document.activeElement === document.body)
+        pdfNavigationControls.localSource.value?.focus({ preventScroll: true })
+    })
+}
+function recheckSource(message) {
+  selected.value = null
+  cancelRepair()
+  positionNotice.value = message
+  return resolveProjectPdf()
+}
+watch([() => props.page?.id, () => props.positionLease, pdfAssetKey], () => {
+  selected.value = null
+  positionNotice.value = ''
+  cancelRepair()
+})
+watch(currentPdfPage, () => {
+  cancelRepair()
+  positionNotice.value = ''
+})
+function returnToEntry() {
+  cancelRepair()
+  preferLocalSource.value = true
+  navigatePdfPage(allowedPdfPages.value[0], 'localSource')
+}
+function sourceShortcut(event) {
+  if (
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    !props.pdfEnabled ||
+    !pdfUrl.value ||
+    props.loading ||
+    document.querySelector('[aria-modal="true"]')
+  )
+    return
+  if (!['PageUp', 'PageDown', 'Home'].includes(event.key)) return
+  event.preventDefault()
+  if (event.key === 'PageDown' && allowedPdfPages.value[0] === allowedPdfPages.value[1]) return
+  if (sourceCollapsed.value) toggleSource()
+  cancelRepair()
+  if (event.key === 'Home') returnToEntry()
+  else {
+    preferLocalSource.value = false
+    navigatePdfPage(allowedPdfPages.value[event.key === 'PageUp' ? 0 : 1], 'pageNumber')
+  }
+}
 watch(
   () => props.page?.id,
   () => {
@@ -517,8 +748,7 @@ defineExpose({ revealEntrySource, clearFindingSource })
 
 function showLocalSource() {
   if (!hasSourceRegion.value) return
-  preferLocalSource.value = true
-  navigatePdfPage(entryRegion.value.physicalPage, 'localSource')
+  returnToEntry()
 }
 
 function navigatePdfPage(number, controlName) {
@@ -598,6 +828,21 @@ function applyPdfPageInput() {
   padding: var(--space-1) var(--space-2);
 }
 
+.source-position-controls {
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface);
+}
+.source-position-controls p {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.source-position-controls div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 .source-view-options {
   display: inline-flex;
   max-width: 100%;

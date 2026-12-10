@@ -72,11 +72,24 @@ func (s *importService) resolveTaskPDF(c *core.RequestEvent) (*core.Record, int,
 			return nil, 0, 0, apis.NewForbiddenError("只能查看当前分配给你的任务 PDF。", nil)
 		}
 	}
+	return resolvePageFile(s.app, page)
+}
+
+func taskPhysicalPage(page *core.Record) int {
+	if physical := page.GetInt("pdf_page"); physical > 0 {
+		return physical
+	}
+	return page.GetInt("page_number")
+}
+
+func resolvePageFile(app recordReader, page *core.Record) (*core.Record, int, int, error) {
+	projectID := page.GetString("project")
 	var file *core.Record
+	var err error
 	if id := page.GetString("project_file"); id != "" {
-		file, err = s.app.FindRecordById("project_files", id)
+		file, err = app.FindRecordById("project_files", id)
 	} else {
-		files, lookupErr := s.app.FindRecordsByFilter("project_files", fmt.Sprintf(`project = %q && status = "ready" && is_primary = true`, projectID), "-created", 1, 0)
+		files, lookupErr := app.FindRecordsByFilter("project_files", fmt.Sprintf(`project = %q && status = "ready" && is_primary = true`, projectID), "-created", 1, 0)
 		err = lookupErr
 		if len(files) > 0 {
 			file = files[0]
@@ -85,10 +98,7 @@ func (s *importService) resolveTaskPDF(c *core.RequestEvent) (*core.Record, int,
 	if err != nil || file == nil || file.GetString("project") != projectID || file.GetString("status") != "ready" {
 		return nil, 0, 0, apis.NewNotFoundError("没有可预览的 PDF。", nil)
 	}
-	start := page.GetInt("pdf_page")
-	if start < 1 {
-		start = page.GetInt("page_number")
-	}
+	start := taskPhysicalPage(page)
 	count := file.GetInt("page_count")
 	if start < 1 || start > count {
 		return nil, 0, 0, apis.NewBadRequestError("任务 PDF 页码超出文件范围。", nil)
@@ -116,12 +126,13 @@ func (s *importService) ownCurrentProofread(page *core.Record, userID string) bo
 }
 
 type pdfPreviewDescriptor struct {
-	SourceRegion *sourceRegion `json:"sourceRegion"`
-	Key          string        `json:"key"`
-	Start        int           `json:"start"`
-	End          int           `json:"end"`
-	Total        int           `json:"total"`
-	ExpiresAt    time.Time     `json:"expiresAt"`
+	SourceRegion  *sourceRegion `json:"sourceRegion"`
+	FeedbackBasis string        `json:"feedbackBasis,omitempty"`
+	Key           string        `json:"key"`
+	Start         int           `json:"start"`
+	End           int           `json:"end"`
+	Total         int           `json:"total"`
+	ExpiresAt     time.Time     `json:"expiresAt"`
 }
 
 func pdfPreviewExpiry(now time.Time) time.Time {
@@ -140,7 +151,7 @@ func (s *importService) taskPDFDescriptor(c *core.RequestEvent) error {
 	}
 	c.Response.Header().Set("Cache-Control", "private, no-store")
 	descriptor := describePDF(file, start, end, time.Now())
-	descriptor.SourceRegion = s.taskSourceRegion(c, file, start, descriptor.Key)
+	descriptor.SourceRegion, descriptor.FeedbackBasis = s.taskSourcePosition(c, file, start, descriptor.Key, descriptor.Key)
 	return c.JSON(http.StatusOK, descriptor)
 }
 func (s *importService) taskPDF(c *core.RequestEvent) error {
@@ -150,7 +161,7 @@ func (s *importService) taskPDF(c *core.RequestEvent) error {
 	}
 	started := time.Now()
 	descriptor := describePDF(file, start, end, started)
-	descriptor.SourceRegion = s.taskSourceRegion(c, file, start, descriptor.Key)
+	descriptor.SourceRegion, descriptor.FeedbackBasis = s.taskSourcePosition(c, file, start, descriptor.Key, descriptor.Key)
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 	output, err := s.cachedTaskPDFContext(ctx, file, descriptor)
@@ -162,7 +173,8 @@ func (s *importService) taskPDF(c *core.RequestEvent) error {
 	c.Response.Header().Set("X-Content-Type-Options", "nosniff")
 	c.Response.Header().Set("Content-Disposition", `inline; filename="task-preview.pdf"`)
 	// Metadata is also available across separately hosted frontend/backend deployments.
-	c.Response.Header().Set("Access-Control-Expose-Headers", "X-PDF-Start-Page, X-PDF-End-Page, X-PDF-Total-Pages, X-PDF-Preview-Key, X-PDF-Expires-At, X-PDF-Source-Region")
+	c.Response.Header().Set("Access-Control-Expose-Headers", "X-PDF-Start-Page, X-PDF-End-Page, X-PDF-Total-Pages, X-PDF-Preview-Key, X-PDF-Expires-At, X-PDF-Source-Region, X-PDF-Feedback-Basis")
+	c.Response.Header().Set("X-PDF-Feedback-Basis", descriptor.FeedbackBasis)
 	regionJSON, _ := json.Marshal(descriptor.SourceRegion)
 	c.Response.Header().Set("X-PDF-Source-Region", string(regionJSON))
 	c.Response.Header().Set("X-PDF-Start-Page", fmt.Sprint(start))

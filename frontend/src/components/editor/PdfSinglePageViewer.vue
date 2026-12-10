@@ -52,6 +52,7 @@
         </button>
         <button type="button" class="pdf-tool" @click="resetView">适合宽度</button>
       </div>
+      <slot name="position-tools" />
       <details class="pdf-display-options" @keydown.esc="closeDisplayOptions">
         <summary class="pdf-tool">显示选项</summary>
         <div class="pdf-display-controls">
@@ -79,6 +80,7 @@
       </details>
     </div>
 
+    <slot name="position-status" />
     <div v-if="fullscreenError" class="alert alert-warning pdf-fullscreen-notice" role="status">
       {{ fullscreenError }}
     </div>
@@ -145,6 +147,7 @@
           role="img"
           :aria-label="crop ? '本条原文局部' : 'PDF 页面图像'"
         ></canvas>
+        <slot v-if="src && !crop" name="page-overlay" :rotation="rotation" />
         <div
           v-if="src && watermarkUserId"
           class="pdf-identity-watermark"
@@ -182,7 +185,14 @@ function reportSourceVisible() {
     measureBusiness('source_visible', performance.now() - sourceStartedAt)
   })
 }
-const emit = defineEmits(['image-error', 'show-full-page', 'retry', 'document-loaded'])
+const emit = defineEmits([
+  'image-error',
+  'show-full-page',
+  'retry',
+  'document-loaded',
+  'page-rendered',
+  'preview-error'
+])
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -213,6 +223,9 @@ const loading = ref(false)
 const rendering = ref(false)
 const hasCanvasPage = ref(false)
 const error = ref('')
+watch(error, (message) => {
+  if (message) emit('preview-error')
+})
 const fullscreenError = ref('')
 const minZoom = 50
 const maxZoom = 300
@@ -519,6 +532,7 @@ async function renderCurrentPage(anchor) {
     nextCanvas.width = Math.max(1, Math.floor(cssWidth * outputScale))
     nextCanvas.height = Math.max(1, Math.floor(cssHeight * outputScale))
 
+    const rendered = { src: props.src, page: safePage, rect: crop.value }
     renderTask = page.render({
       canvasContext: nextCanvas.getContext('2d'),
       viewport,
@@ -541,6 +555,7 @@ async function renderCurrentPage(anchor) {
       canvas.height = nextCanvas.height
       canvas.getContext('2d').drawImage(nextCanvas, 0, 0)
       hasCanvasPage.value = true
+      emit('page-rendered', rendered)
       reportSourceVisible()
     }
   } catch (e) {

@@ -1,0 +1,167 @@
+<template>
+  <section class="mt-3" aria-label="扫描原文批量定位">
+    <h5>扫描原文批量定位</h5>
+    <p class="text-sm text-muted">
+      按本批 CSV 的物理页码对照《{{ file.original_filename || file.file }}》。请选择用于匹配的两列。
+    </p>
+    <fieldset :disabled="busy || accessLost" class="source-fields">
+      <AppField v-for="field in fields" :key="field.key" :label="field.label">
+        <select v-if="columns.length" v-model="mapping[field.key]" class="form-control">
+          <option value="">选择 CSV 列</option>
+          <option v-for="name in columns" :key="name" :value="name">{{ name }}</option>
+        </select>
+        <input
+          v-else
+          v-model.trim="mapping[field.key]"
+          class="form-control"
+          placeholder="输入 CSV 列名"
+        />
+      </AppField>
+      <AppField label="定位范围">
+        <select v-model="scope" class="form-control">
+          <option value="batch">本批全部物理页</option>
+          <option value="page">指定一个物理页</option>
+        </select>
+      </AppField>
+      <AppField v-if="scope === 'page'" label="试定位的 PDF 物理页码">
+        <input
+          v-model.number="samplePage"
+          type="number"
+          min="1"
+          :max="file.page_count"
+          step="1"
+          class="form-control"
+        />
+      </AppField>
+      <label>
+        <input v-model="verified" type="checkbox" />
+        已抽查本批 PDF 的栏位、阅读顺序和跨行释义，允许完整且唯一的匹配默认显示局部
+      </label>
+    </fieldset>
+    <p class="text-sm text-muted">未勾选时，校对员可在整页上核对候选框。</p>
+    <AppButton class="mt-2" :disabled="!canStart || busy" @click="start">
+      {{
+        scope === 'page'
+          ? '只定位这一页'
+          : error && cursor
+            ? '从中断页继续定位'
+            : '确认 PDF 与页码，批量定位'
+      }}
+    </AppButton>
+    <p v-if="busy || totals.pages" class="text-sm mt-2" role="status">
+      {{ busy ? '正在定位' : complete ? '定位完成' : '定位已暂停' }}，已处理
+      {{ totals.pages }} 页、{{ totals.entries }} 条。 默认局部
+      {{ totals.localized }} 条，整页有候选 {{ totals.candidates }} 条，无可靠框
+      {{ totals.fallback }} 条。
+    </p>
+    <p v-if="accessLost || error" class="alert alert-error mt-2" role="alert">
+      {{ accessLost ? '已失去项目管理权限。' : error }}
+    </p>
+  </section>
+</template>
+
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import AppButton from '@/components/AppButton.vue'
+import AppField from '@/components/AppField.vue'
+import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
+import { locateCsvPage } from '@/services/sourceLocalizationService'
+import { getPbMessage } from '@/utils/pbErrors'
+
+const props = defineProps({
+  projectId: { type: String, required: true },
+  job: { type: Object, required: true },
+  file: { type: Object, required: true },
+  firstPage: { type: Number, default: 1 },
+  columns: { type: Array, default: () => [] }
+})
+const fields = [
+  { key: 'headwordField', label: '词头列' },
+  { key: 'definitionField', label: '释义列' }
+]
+const mapping = reactive({
+  headwordField: props.columns.find((name) => ['词头', '词条', '简体字'].includes(name)) || '',
+  definitionField: props.columns.find((name) => ['释义', '解释'].includes(name)) || ''
+})
+const scope = ref('batch')
+const samplePage = ref(props.firstPage || 1)
+const verified = ref(false)
+const busy = ref(false)
+const complete = ref(false)
+const cursor = ref(0)
+const error = ref('')
+const emptyTotals = () => ({ pages: 0, entries: 0, localized: 0, candidates: 0, fallback: 0 })
+const totals = ref(emptyTotals())
+const { capture, invalidate, accessLost } = useProtectedPageScope(() => {
+  busy.value = false
+})
+const canStart = computed(
+  () =>
+    !accessLost.value &&
+    mapping.headwordField &&
+    mapping.definitionField &&
+    mapping.headwordField !== mapping.definitionField &&
+    (scope.value === 'batch' ||
+      (Number.isSafeInteger(samplePage.value) &&
+        samplePage.value >= 1 &&
+        samplePage.value <= props.file.page_count))
+)
+function reset() {
+  cursor.value = 0
+  complete.value = false
+  totals.value = emptyTotals()
+  error.value = ''
+}
+watch([mapping, verified, scope, samplePage], reset)
+async function start() {
+  if (!canStart.value || busy.value) return
+  if (complete.value) reset()
+  const request = capture()
+  busy.value = true
+  error.value = ''
+  try {
+    do {
+      const result = await locateCsvPage(
+        props.projectId,
+        {
+          importJobId: props.job.id,
+          fileId: props.file.id,
+          ...mapping,
+          physicalPage: scope.value === 'page' ? samplePage.value : cursor.value,
+          layoutVerified: verified.value
+        },
+        request.signal
+      )
+      if (!request.isCurrent()) return
+      if (
+        result.nextPage != null &&
+        (!Number.isSafeInteger(result.nextPage) || result.nextPage <= result.physicalPage)
+      ) {
+        throw new Error('下一物理页无效，请重新核对该批次。')
+      }
+      totals.value.pages++
+      totals.value.entries += result.total
+      for (const key of ['localized', 'candidates', 'fallback']) totals.value[key] += result[key]
+      cursor.value = scope.value === 'page' ? 0 : (result.nextPage ?? 0)
+    } while (cursor.value)
+    complete.value = true
+  } catch (cause) {
+    if (request.isCurrent() && !invalidate(cause, request)) {
+      error.value = getPbMessage(cause, '定位未完成，请重试当前页。')
+    }
+  } finally {
+    if (request.isCurrent()) busy.value = false
+    request.finish()
+  }
+}
+defineExpose({ busy })
+</script>
+
+<style scoped>
+.source-fields {
+  display: grid;
+  gap: var(--space-2);
+  border: 0;
+  padding: var(--space-2) 0;
+}
+</style>

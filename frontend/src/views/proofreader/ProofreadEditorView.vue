@@ -3,6 +3,7 @@
     ref="workspace"
     inline-source-toggle
     :page="page"
+    :position-lease="readOnly ? '' : leaseToken"
     :keyboard-available="keyboardAvailable && !ownReview"
     :suspended="(mobile && overview) || reviewingSubmission"
     :loading="loadingPage"

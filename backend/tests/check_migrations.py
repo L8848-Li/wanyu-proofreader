@@ -19,6 +19,14 @@ import harness
 
 # Assertions a migration must satisfy while it is applied.
 SPECS = {
+    '1794443000_scan_source_regions.js': {
+        'locked_rules': 'source_region_feedback',
+        'indexes': ['idx_source_feedback_queue', 'idx_source_feedback_pending'],
+        'fields': ('pages', {
+            'scan_source_regions_json': {'max': 32768},
+            'reviewed_source_region_json': {'max': 4096},
+        }),
+    },
     '1794442800_csv_tone_columns.js': {
         'fields': ('import_jobs', {'csv_tone_columns': {'max': 524288}}),
         'indexes': ['idx_import_jobs_tone_dedup'],

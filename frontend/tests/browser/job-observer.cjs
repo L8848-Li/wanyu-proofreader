@@ -54,6 +54,20 @@ const makeCsvJob = (id, overrides = {}) => ({
     const original = await fs.readFile(
       path.resolve(__dirname, '../../public/examples/review-bundle-practice-v1/source.pdf')
     )
+    const localizationRequests = []
+    const feedback = {
+      id: 'report-1',
+      entryId: 'entry-1',
+      pageNumber: 13,
+      physicalPage: 2,
+      fileId: 'pdf-fixture',
+      fileVersion: 'a'.repeat(64),
+      kind: 'incomplete',
+      currentRect: { x: 0.14, y: 0.16, width: 0.48, height: 0.06 },
+      suggestedRect: { x: 0.14, y: 0.16, width: 0.48, height: 0.13 }
+    }
+    let accepted = false,
+      unreadablePreview = false
     let status = 200,
       posts = 0,
       commits = 0,
@@ -85,6 +99,23 @@ const makeCsvJob = (id, overrides = {}) => ({
       } else if (url.pathname.endsWith('/imports/csv')) {
         posts++
         body = csvJob
+      } else if (url.pathname.endsWith('/source-regions/locate')) {
+        const request = route.request().postDataJSON()
+        localizationRequests.push(request)
+        if (localizationRequests.length === 2) {
+          return route.fulfill({ status: 503, json: { message: '本页暂时无法识别' } })
+        }
+        body =
+          request.physicalPage < 2
+            ? { physicalPage: 1, nextPage: 3, total: 2, localized: 0, candidates: 1, fallback: 1 }
+            : {
+                physicalPage: 3,
+                nextPage: null,
+                total: 1,
+                localized: 0,
+                candidates: 1,
+                fallback: 0
+              }
       } else if (url.pathname.endsWith('/commit')) {
         commits++
         csvJob = { ...csvJob, status: 'processing', processed_count: 0 }
@@ -111,6 +142,12 @@ const makeCsvJob = (id, overrides = {}) => ({
             }
           ]
         }
+      } else if (url.pathname.endsWith('/source-feedback')) {
+        body = { items: accepted ? [] : [feedback], hasMore: false }
+      } else if (url.pathname.endsWith('/source-feedback/' + feedback.id)) {
+        assert.deepEqual(route.request().postDataJSON(), { decision: 'accept' })
+        accepted = true
+        body = { status: 'accepted' }
       } else if (url.pathname.endsWith('/collections/project_files/records/pdf-fixture')) {
         body = {
           id: 'pdf-fixture',
@@ -118,6 +155,7 @@ const makeCsvJob = (id, overrides = {}) => ({
           project: 'project-a',
           status: 'ready',
           file: 'fixture.pdf',
+          file_hash: feedback.fileVersion,
           original_filename: '绑定样本.pdf',
           page_count: 3
         }
@@ -125,7 +163,10 @@ const makeCsvJob = (id, overrides = {}) => ({
         body = { token: 'fixture-file-token' }
       } else if (url.pathname === '/api/files/project_files/pdf-fixture/fixture.pdf') {
         pdfReads++
-        return route.fulfill({ body: original, contentType: 'application/pdf' })
+        return route.fulfill({
+          body: unreadablePreview ? Buffer.from('Invalid synthetic PDF') : original,
+          contentType: 'application/pdf'
+        })
       } else if (url.pathname.endsWith('/sources')) {
         return route.fulfill({
           status: sourceStatus,
@@ -406,6 +447,38 @@ const makeCsvJob = (id, overrides = {}) => ({
     assert.equal(await csvPanel.getByRole('alert').filter({ hasText: '检测编码' }).count(), 0)
     await csvStatus.waitFor({ state: 'hidden' })
     await inspectAs(
+      makeCsvJob('csv-position', { status: 'completed', project_file: 'pdf-fixture' })
+    )
+    const localization = csvPanel.getByRole('region', { name: '扫描原文批量定位' })
+    await localization.getByLabel('释义列').selectOption('组合字符')
+    await localization.getByRole('button', { name: '确认 PDF 与页码，批量定位' }).click()
+    await localization.getByRole('alert').filter({ hasText: '本页暂时无法识别' }).waitFor()
+    await localization.getByRole('button', { name: '从中断页继续定位' }).click()
+    await localization.getByRole('status').filter({ hasText: '定位完成' }).waitFor()
+    assert.deepEqual(
+      localizationRequests.map((r) => r.physicalPage),
+      [0, 3, 3]
+    )
+    assert.ok(
+      localizationRequests.every(
+        (r) =>
+          r.fileId === 'pdf-fixture' &&
+          r.headwordField === '词条' &&
+          r.definitionField === '组合字符' &&
+          r.layoutVerified === false
+      )
+    )
+    assert.match(await localization.getByRole('status').innerText(), /2 页、3 条/)
+    await localization.getByLabel('定位范围').selectOption('page')
+    await localization.getByLabel('试定位的 PDF 物理页码').fill('1')
+    await localization.getByRole('button', { name: '只定位这一页' }).click()
+    await localization.getByRole('status').filter({ hasText: '定位完成' }).waitFor()
+    assert.deepEqual(
+      localizationRequests.map((r) => r.physicalPage),
+      [0, 3, 3, 1]
+    )
+
+    await inspectAs(
       makeCsvJob('csv-partial', {
         status: 'completed_with_errors',
         success_count: 24,
@@ -440,6 +513,27 @@ const makeCsvJob = (id, overrides = {}) => ({
     assert.equal(await processToggle.getAttribute('aria-expanded'), 'false')
     assert.equal(await confirmImport.count(), 0)
     assert.equal(commits, 1)
+    const inbox = page.getByRole('region', { name: '原文定位反馈' })
+    const accept = inbox.getByRole('button', { name: '采纳建议框' })
+    unreadablePreview = true
+    await inbox.getByRole('button', { name: '核对原文' }).click()
+    await inbox.getByRole('button', { name: '建议框', exact: true }).click()
+    await inbox.getByRole('alert').filter({ hasText: 'PDF 文件结构无效' }).waitFor()
+    assert(
+      await accept.isDisabled(),
+      'receiving a blob is insufficient to verify the suggested location'
+    )
+    unreadablePreview = false
+    await inbox.getByRole('button', { name: '重新读取原文' }).click()
+    await inbox.getByRole('img', { name: 'PDF 页面图像' }).waitFor()
+    assert(await accept.isDisabled(), 'the full page alone is insufficient')
+    await inbox.getByRole('button', { name: '反馈时的位置' }).click()
+    await inbox.getByRole('img', { name: '本条原文局部' }).waitFor()
+    assert(await accept.isDisabled(), 'the original reported box differs from the suggestion')
+    await inbox.getByRole('button', { name: '建议框', exact: true }).click()
+    await accept.click()
+    await inbox.getByText('已更新此条目的共享定位。').waitFor()
+    assert(accepted)
     await page.evaluate(() => window.jobFixture.logout())
     assert.doesNotMatch(await observers.first().textContent(), /已处理 11/)
     await page.evaluate(() => window.jobFixture.mount(false))

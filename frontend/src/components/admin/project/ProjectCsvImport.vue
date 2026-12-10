@@ -274,6 +274,23 @@
         @click="editPageColumn"
         >更改列设置</AppButton
       >
+      <CsvSourceLocalization
+        v-if="
+          active &&
+          previewFile &&
+          ['completed', 'completed_with_errors'].includes(csvJob.status) &&
+          csvJob.success_count > 0
+        "
+        :key="csvJob.id + previewFile.id"
+        ref="localization"
+        :project-id="projectId"
+        :job="csvJob"
+        :file="previewFile"
+        :first-page="csvInspection?.minPdfPage || 1"
+        :columns="
+          (csvInspection?.headers || []).filter((name) => name !== csvInspection.pdfPageField)
+        "
+      />
       <RareCharacterNotice
         v-if="csvInspection"
         :texts="[
@@ -393,6 +410,7 @@
 import AppButton from '@/components/AppButton.vue'
 import AppField from '@/components/AppField.vue'
 import AppDisclosure from '@/components/AppDisclosure.vue'
+import CsvSourceLocalization from '@/components/admin/project/CsvSourceLocalization.vue'
 import CsvSampleSource from '@/components/admin/project/CsvSampleSource.vue'
 import RareCharacterNotice from '@/components/editor/RareCharacterNotice.vue'
 import AppFieldValue from '@/components/AppFieldValue.vue'
@@ -471,6 +489,7 @@ const csvSuccess = ref('')
 const csvError = ref('')
 
 const panelElement = ref(null)
+const localization = ref(null)
 const csvJobTarget = ref(null)
 const {
   snapshot: csvJob,
@@ -886,7 +905,10 @@ onBeforeUnmount(() => {
   csvPdfRequest?.abort()
 })
 defineExpose({
-  hasPendingWork: computed(() => hasLocalDraft.value || (uploadingCsv.value && !csvJobTarget.value))
+  hasPendingWork: computed(
+    () =>
+      localization.value?.busy || hasLocalDraft.value || (uploadingCsv.value && !csvJobTarget.value)
+  )
 })
 </script>
 

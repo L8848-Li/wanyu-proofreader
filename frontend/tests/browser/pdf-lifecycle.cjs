@@ -200,12 +200,13 @@ async function makeFixturePageImage(page) {
   return Buffer.from(image, 'base64')
 }
 
-async function configurePageImages(page) {
+async function configurePageImages(page, { candidates } = {}) {
   const expiresAt = '2099-01-01T00:00:00Z'
   const region = {
     entryId: 'page1',
     physicalPage: 5,
-    rect: { x: 0.1, y: 0.12, width: 0.8, height: 0.12 }
+    rect: candidates ? null : { x: 0.1, y: 0.12, width: 0.8, height: 0.12 },
+    candidates
   }
   const image = await makeFixturePageImage(page)
   let held
@@ -218,6 +219,7 @@ async function configurePageImages(page) {
         start: 5,
         end: 6,
         total: 10,
+        feedbackBasis: 'fixture-basis',
         sourceRegion: { ...region, assetKey: 'fixture-pdf' }
       }
     })
@@ -234,6 +236,7 @@ async function configurePageImages(page) {
         expiresAt,
         width: 480,
         height: 640,
+        feedbackBasis: isEntryPage ? 'fixture-basis' : undefined,
         sourceRegion: isEntryPage ? { ...region, assetKey: assetId } : null
       }
     })
@@ -317,7 +320,7 @@ async function main() {
         .screenshot({ path: path.join(output, `${name}.png`), fullPage: true })
         .catch(() => {})
       await barrier?.release()
-      setup?.release()
+      setup?.release?.()
       await page.close()
     }
   }
@@ -807,6 +810,122 @@ async function main() {
       },
       false,
       configurePageImages
+    )
+    await scenario(
+      'correct-ambiguous-scan-position',
+      async (page, _barrier, fixture) => {
+        const field = page.locator('.proofread-textarea').first()
+        const image = (name) => page.getByRole('img', { name, exact: true })
+        const button = (name) => page.getByRole('button', { name, exact: true })
+        const edit = async () => {
+          await button('定位反馈').click()
+          await button('调整定位框').click()
+          await image('原文页面').waitFor()
+        }
+        await field.fill('保留的原文校对草稿')
+        await image('原文页面').waitFor()
+        const choose = (index) => button('选择候选 ' + index).click()
+        await choose(1)
+        await image('本条原文局部').waitFor()
+        await field.press('Alt+PageUp')
+        await choose(2)
+        await edit()
+        await button('补一行').click()
+        const overlay = page.locator('.position-overlay')
+        const bounds = await overlay.boundingBox()
+        await overlay.click({ position: { x: bounds.width * 0.45, y: bounds.height * 0.38 } })
+        await button('查看修正局部').click()
+        await image('本条原文局部').waitFor()
+        await field.press('Alt+PageDown')
+        await page.waitForFunction(() => document.querySelector('.pdf-page-input')?.value === '6')
+        await page.locator('.pdf-transition-mask').waitFor({ state: 'hidden' })
+        await image('原文页面').waitFor()
+        assert.equal(
+          await button('定位反馈').count(),
+          0,
+          'neighbor cannot submit entry coordinates'
+        )
+        await field.press('Alt+Home')
+        await image('本条原文局部').waitFor()
+        await button('定位反馈').click()
+        await page.getByLabel('问题类型').selectOption('incomplete')
+        assert(await page.getByLabel('附上我的建议框').isChecked())
+        await button('发送反馈').click()
+        await page.getByText('定位反馈已发送。').waitFor()
+        assert.equal(fixture.requests.length, 1)
+        const sent = fixture.requests[0]
+        assert.equal(sent.assetKey, 'fixture-image-5')
+        assert.equal(sent.feedbackBasis, 'fixture-basis')
+        assert.equal(sent.physicalPage, 5)
+        assert.equal(sent.kind, 'incomplete')
+        assert.equal(sent.leaseToken, 'synthetic-fixture-lease-token-32-chars')
+        assert.equal(sent.suggestedRect.y, 0.27)
+        assert(Math.abs(sent.suggestedRect.y + sent.suggestedRect.height - 0.38) < 0.01)
+        assert.deepEqual(sent.currentRect, sent.suggestedRect)
+        await field.press('Alt+PageUp')
+        await button('定位反馈').click()
+        await page.getByLabel('问题类型').selectOption('missing')
+        await page.getByLabel('附上我的建议框').uncheck()
+        await button('发送反馈').click()
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'))
+        assert.equal(fixture.requests[1].currentRect, null)
+        assert.equal(fixture.requests[1].suggestedRect, null)
+        assert.equal(await field.inputValue(), '保留的原文校对草稿')
+        // Report the wrong first candidate, then draw its replacement on the full page.
+        await choose(1)
+        await edit()
+        await button('重新手画').click()
+        const full = await overlay.boundingBox()
+        await page.mouse.move(full.x + full.width * 0.1, full.y + full.height * 0.17)
+        await page.mouse.down()
+        await page.mouse.move(full.x + full.width * 0.6, full.y + full.height * 0.25)
+        await page.mouse.up()
+        const handle = await page.locator('.position-handle--right').boundingBox()
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(full.x + full.width * 0.7, handle.y + handle.height / 2)
+        await page.mouse.up()
+        await button('查看修正局部').click()
+        await button('定位反馈').click()
+        await page.getByLabel('问题类型').selectOption('wrong_entry')
+        await button('发送反馈').click()
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'))
+        assert.deepEqual(fixture.requests[2].currentRect, {
+          x: 0.1,
+          y: 0.12,
+          width: 0.48,
+          height: 0.06
+        })
+        assert(Math.abs(fixture.requests[2].suggestedRect.width - 0.6) < 0.02)
+        assert.equal(await field.inputValue(), '保留的原文校对草稿')
+        const revoked = { status: 403, json: { message: '合成测试：任务授权已撤回' } }
+        await page.route('**/api/fangji/pages/*/pdf/descriptor', (route) => route.fulfill(revoked))
+        await page.route('**/api/fangji/pages/*/source-feedback', (route) => route.fulfill(revoked))
+        await button('定位反馈').click()
+        await page.getByLabel('问题类型').selectOption('wrong_page')
+        await button('发送反馈').click()
+        await page
+          .locator('#review-source .editor-inline-alert')
+          .filter({ hasText: '任务授权已撤回' })
+          .waitFor()
+        assert.equal(await page.locator('.pdf-viewer, .position-overlay, dialog[open]').count(), 0)
+        assert.equal(await field.inputValue(), '保留的原文校对草稿')
+      },
+      false,
+      async (page) => {
+        await configurePageImages(page, {
+          candidates: [
+            { x: 0.1, y: 0.12, width: 0.48, height: 0.06 },
+            { x: 0.1, y: 0.27, width: 0.48, height: 0.06 }
+          ]
+        })
+        const requests = []
+        await page.route('**/api/fangji/pages/*/source-feedback', (route) => {
+          requests.push(route.request().postDataJSON())
+          return route.fulfill({ json: { id: 'feedback', status: 'pending' } })
+        })
+        return { requests }
+      }
     )
     await scenario(
       'source-read-failure',

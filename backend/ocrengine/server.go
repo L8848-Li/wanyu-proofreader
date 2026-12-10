@@ -24,7 +24,7 @@ func Handler(secret string, timeout time.Duration, recognize Recognizer) http.Ha
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		if r.Method != "POST" || r.URL.Path != "/v1/recognize" {
+		if r.Method != "POST" || (r.URL.Path != "/v1/recognize" && r.URL.Path != "/v1/locate-scan") {
 			http.NotFound(w, r)
 			return
 		}
@@ -60,7 +60,11 @@ func Handler(secret string, timeout time.Duration, recognize Recognizer) http.Ha
 			http.Error(w, "invalid or oversized input", http.StatusRequestEntityTooLarge)
 			return
 		}
-		result, err := recognize(ctx, file.Name(), page, language)
+		recognizer := recognize
+		if r.URL.Path == "/v1/locate-scan" {
+			recognizer = LocateScan
+		}
+		result, err := recognizer(ctx, file.Name(), page, language)
 		if err != nil {
 			if errors.Is(err, ErrScannedUnsupported) {
 				w.Header().Set("X-OCR-Error", "OCR_SCANNED_UNSUPPORTED")

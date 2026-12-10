@@ -38,3 +38,7 @@ export const ProjectBundleImport = lazyPanel(
 export const ProjectToneBatch = lazyPanel(
   () => import('@/components/admin/project/ProjectToneBatch.vue')
 )
+
+export const SourceFeedbackReview = lazyPanel(
+  () => import('@/components/admin/project/SourceFeedbackReview.vue')
+)

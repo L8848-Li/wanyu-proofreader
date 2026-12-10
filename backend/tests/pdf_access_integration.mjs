@@ -86,10 +86,80 @@ if(process.env.PDF_BROWSER_FIXTURE){
  await writeFile(process.env.PDF_BROWSER_FIXTURE,JSON.stringify({base,auth:users[0],claim,page,project,fileURL,imageInfo}))
  if(process.env.PDF_BROWSER_SCRIPT){const {spawnSync}=await import('node:child_process');assert.equal(spawnSync('node',[process.env.PDF_BROWSER_SCRIPT],{stdio:'inherit',env:process.env}).status,0)}
 }
+// A report snapshots the displayed position but cannot publish a correction.
+const reader = users[0].token
+const feedbackURL = `/api/fangji/pages/${page.id}/source-feedback`
+const feedbackQueue = `/api/fangji/projects/${project.id}/source-feedback`
+const beforeCorrection = await api(pdfDescriptor, {token: reader})
+const suggestedRect = {x: 0.16, y: 0.51, width: 0.48, height: 0.11}
+const report = {leaseToken: claim.leaseToken, physicalPage: 2, assetKey: imageInfo?.assetId || beforeCorrection.key, kind: 'missing', suggestedRect, feedbackBasis: beforeCorrection.feedbackBasis}
+const postReport = (changes = {}, expected = 200, auth = reader) =>
+  api(feedbackURL, {method: 'POST', token: auth, body: {...report, ...changes}, status: expected})
+await postReport({}, 403, users[1].token)
+await postReport({leaseToken: 'old-token'}, 403)
+assert.match(beforeCorrection.feedbackBasis, /^[a-f0-9]{64}$/)
+if (imageInfo) assert.equal(imageInfo.feedbackBasis, beforeCorrection.feedbackBasis)
+assert.equal((await check(url, reader, 200)).headers.get('x-pdf-feedback-basis'), beforeCorrection.feedbackBasis)
+await postReport({feedbackBasis: undefined}, 409)
+await postReport({assetKey: 'outdated-file'}, 409)
+await postReport({physicalPage: 3}, 409)
+await postReport({suggestedRect: {...suggestedRect, width: 2}}, 400)
+// A historical upload can receive a text-only report before a manager confirms its hash.
+const fileRecord = `/api/collections/project_files/records/${file.id}`
+await api(fileRecord, {method: 'PATCH', token: superAuth.token, body: {file_hash: ''}})
+const legacyPreview = await api(pdfDescriptor, {token: reader})
+await postReport({assetKey: legacyPreview.key, feedbackBasis: legacyPreview.feedbackBasis}, 422)
+const legacyNote = await postReport({assetKey: legacyPreview.key, feedbackBasis: legacyPreview.feedbackBasis, suggestedRect: null, note: 'Synthetic historical page'})
+await api(`${feedbackQueue}/${legacyNote.id}`, {method: 'POST', token, body: {decision: 'dismiss'}})
+await api(fileRecord, {method: 'PATCH', token: superAuth.token, body: {file_hash: file.file_hash}})
+const firstReport = await postReport()
+assert.equal((await postReport()).id, firstReport.id)
+const competing = await postReport({kind: 'incomplete', currentRect: suggestedRect})
+const noBox = await postReport({kind: 'wrong_page', suggestedRect: null})
+await check(feedbackQueue, reader, 403)
+await check('/api/collections/source_region_feedback/records', reader, 403)
+assert.equal((await api(pdfDescriptor, {token: reader})).sourceRegion?.rect ?? null, null)
+const inbox = await api(feedbackQueue + '?limit=2', {token})
+assert.equal(inbox.items.length, 2)
+assert.equal(inbox.hasMore, true)
+const item = (await api(feedbackQueue, {token})).items.find(row => row.id === firstReport.id)
+assert.equal(item.entryId, page.id)
+assert.equal(item.fileId, file.id)
+assert.equal(item.fileVersion, file.file_hash)
+assert.equal(item.physicalPage, 2)
+assert.equal(item.pdfKey, beforeCorrection.key)
+assert.equal(item.sharedRect, null)
+assert.deepEqual(item.suggestedRect, suggestedRect)
+const decide = (id, decision, status = 200, auth = token) =>
+  api(`${feedbackQueue}/${id}`, {method: 'POST', token: auth, body: {decision}, status})
+await decide(firstReport.id, 'accept', 403, reader)
+await decide(noBox.id, 'accept', 400)
+await decide(noBox.id, 'dismiss')
+await decide(firstReport.id, 'accept')
+await decide(firstReport.id, 'accept')
+await decide(competing.id, 'accept', 409)
+const corrected = await api(pdfDescriptor, {token: reader})
+assert.equal(corrected.sourceRegion.entryId, page.id)
+assert.deepEqual(corrected.sourceRegion.rect, suggestedRect)
+assert.equal(corrected.key, beforeCorrection.key)
+assert.notEqual(corrected.feedbackBasis, beforeCorrection.feedbackBasis)
+// A fresh submission from a view opened before the correction must be rejected.
+await postReport({kind: 'wrong_entry'}, 409)
+if (imageInfo) assert.deepEqual((await api(imageDescriptor, {token: reader})).sourceRegion.rect, suggestedRect)
+const storedPage = await api(`/api/collections/pages/records/${page.id}`, {token: superAuth.token})
+assert.equal(storedPage.ocr_row_json, page.ocr_row_json)
+await check(`/api/collections/pages/records/${page.id}`, reader, 404)
+const stale = await postReport({kind: 'wrong_entry', feedbackBasis: corrected.feedbackBasis})
 await api(`/api/collections/pages/records/${page.id}`,{method:'PATCH',token:superAuth.token,body:{pdf_page:4}})
 const last=await check(url,users[0].token,200);assert.equal(last.headers.get('x-pdf-start-page'),'4');assert.equal(last.headers.get('x-pdf-end-page'),'4')
+await decide(stale.id, 'accept', 409)
+const fallbackRegion = (await api(pdfDescriptor, {token: reader})).sourceRegion
+assert.equal(fallbackRegion.physicalPage, 4)
+assert.equal(fallbackRegion.rect, null)
+assert.equal(fallbackRegion.candidates, undefined)
 const lease=(await api(`/api/collections/task_leases/records?filter=${encodeURIComponent(`page="${page.id}"`)}`,{token:superAuth.token})).items[0]
 await api(`/api/collections/task_leases/records/${lease.id}`,{method:'PATCH',token:superAuth.token,body:{expires_at:'2020-01-01 00:00:00.000Z'}})
+await postReport({}, 403)
 await check(url,users[0].token,403)
 await check(pdfDescriptor,users[0].token,403)
 await check(imageDescriptor,users[0].token,403)

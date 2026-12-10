@@ -12,7 +12,18 @@ export function matchingSourceRegion(value, entryId, physicalPage, assetKey) {
     value.physicalPage !== physicalPage
   )
     return null
-  const { x, y, width, height } = value.rect || {}
+  const rect = normalizedSourceRect(value.rect)
+  const candidates = Array.isArray(value.candidates)
+    ? value.candidates.map(normalizedSourceRect).filter(Boolean)
+    : []
+  // A checked scan with zero matches still identifies the entry page. Opening
+  // that entry should leave a previously viewed neighbor and show its full page.
+  if (!rect && !candidates.length && value.rect !== null) return null
+  return { entryId, physicalPage, assetKey, rect, candidates }
+}
+
+export function normalizedSourceRect(value) {
+  const { x, y, width, height } = value || {}
   const bound = 1 + Number.EPSILON * 4
   if (
     ![x, y, width, height].every(Number.isFinite) ||
@@ -24,7 +35,7 @@ export function matchingSourceRegion(value, entryId, physicalPage, assetKey) {
     y + height > bound
   )
     return null
-  return { entryId, physicalPage, assetKey, rect: { x, y, width, height } }
+  return { x, y, width, height }
 }
 
 export function parseSourceRegion(value) {

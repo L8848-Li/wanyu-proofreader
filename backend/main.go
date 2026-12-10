@@ -82,6 +82,7 @@ func main() {
 	importer.register()
 	importer.registerOCR()
 	importer.registerPDFPreview()
+	importer.registerSourceFeedback()
 	importer.registerPagination()
 	importer.registerArtifacts()
 	deliveries := newDeliveryService(app, hooksDir)

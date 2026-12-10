@@ -144,11 +144,14 @@ func ParseNative(layout, raw string) ([]Row, error) {
 	return rows, nil
 }
 
-func ParseTSV(tsv string) ([]Row, error) {
+func ParseTSV(tsv string) ([]Row, error) { return parseTSV(tsv, false) }
+
+func parseTSV(tsv string, splitColumns bool) ([]Row, error) {
 	scanner := bufio.NewScanner(strings.NewReader(tsv))
 	scanner.Buffer(make([]byte, 4096), MaxOutputBytes)
 	rows := []Row{}
 	var group string
+	var previousRight, previousHeight float64
 	var words []string
 	var box [4]float64
 	var confidence float64
@@ -184,6 +187,10 @@ func ParseTSV(tsv string) ([]Row, error) {
 		if strings.TrimSpace(text) == "" {
 			continue
 		}
+		if splitColumns && count > 0 && values[0]-previousRight > 3*max(previousHeight, values[3]) {
+			flush()
+		}
+		previousRight, previousHeight = values[0]+values[2], values[3]
 		if count == 0 {
 			box = [4]float64{values[0], values[1], values[2], values[3]}
 		} else {

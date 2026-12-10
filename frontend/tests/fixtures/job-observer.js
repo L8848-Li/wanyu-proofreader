@@ -5,6 +5,7 @@ import pb from '../../src/lib/pocketbase.js'
 import { useJobObserver } from '../../src/composables/useJobObserver.js'
 import JobStatusPanel from '../../src/components/admin/project/JobStatusPanel.vue'
 import ProjectCsvImport from '../../src/components/admin/project/ProjectCsvImport.vue'
+import SourceFeedbackReview from '../../src/components/admin/project/SourceFeedbackReview.vue'
 import ProjectOcrImport from '../../src/components/admin/project/ProjectOcrImport.vue'
 import '../../src/style.css'
 
@@ -59,7 +60,8 @@ createApp({
         refreshLedger: noop,
         clearSelection: noop
       }),
-      h(ProjectOcrImport, { projectId: 'project-a' })
+      h(ProjectOcrImport, { projectId: 'project-a' }),
+      h(SourceFeedbackReview, { projectId: 'project-a' })
     ])
 })
   .use(createPinia())

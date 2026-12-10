@@ -31,7 +31,8 @@ type pageImageMeta struct {
 }
 
 type pageImageDescriptor struct {
-	SourceRegion *sourceRegion `json:"sourceRegion"`
+	SourceRegion  *sourceRegion `json:"sourceRegion"`
+	FeedbackBasis string        `json:"feedbackBasis,omitempty"`
 	pageImageMeta
 	AssetID   string    `json:"assetId"`
 	URL       string    `json:"url"`
@@ -255,7 +256,8 @@ func (s *importService) taskPageImage(c *core.RequestEvent) error {
 		key := imageWindowKey(file, c.Auth.Id, n, expiry)
 		url := fmt.Sprintf("/api/fangji/pages/%s/images/%d/asset?key=%s&expires=%d", c.Request.PathValue("pageId"), n, key, expiry.Unix())
 		assetKey := pdfCacheKey(imageSourceKey(file), strconv.Itoa(n))
-		return c.JSON(http.StatusOK, pageImageDescriptor{SourceRegion: s.taskSourceRegion(c, file, n, assetKey), pageImageMeta: meta, AssetID: assetKey, URL: url, ExpiresAt: expiry})
+		region, basis := s.taskSourcePosition(c, file, n, assetKey, describePDF(file, start, end, started).Key)
+		return c.JSON(http.StatusOK, pageImageDescriptor{SourceRegion: region, FeedbackBasis: basis, pageImageMeta: meta, AssetID: assetKey, URL: url, ExpiresAt: expiry})
 	}
 	if kind != "asset" {
 		pdfCacheMu.Unlock()

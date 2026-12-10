@@ -45,28 +45,90 @@ func TestSourceRegionBindingRequiresExactEntryFileAndEvidence(t *testing.T) {
 	event := &core.RequestEvent{Request: request}
 	service := newImportService(app.(*pocketbase.PocketBase))
 	defer service.imageCancel()
-	got := service.taskSourceRegion(event, file, 1, "actual-preview-key")
+	got, basis := service.taskSourcePosition(event, file, 1, "actual-preview-key", "pdf-key")
 	if got == nil || got.EntryID != page.Id || got.AssetKey != "actual-preview-key" || got.PhysicalPage != 1 {
 		t.Fatalf("trusted entry lost: %+v", got)
 	}
-	if service.taskSourceRegion(event, file, 2, "next-page") != nil {
+	if _, pdfBasis := service.taskSourcePosition(event, file, 1, "pdf-key", "pdf-key"); basis == "" || basis != pdfBasis {
+		t.Fatal("PDF and image must carry the same feedback basis")
+	}
+	if region, nextBasis := service.taskSourcePosition(event, file, 2, "next-page", "pdf-key"); region != nil || nextBasis != "" {
 		t.Fatal("region leaked to neighboring physical page")
 	}
 	file.Set("file_hash", strings.Repeat("b", 64))
-	if service.taskSourceRegion(event, file, 1, "new-file-key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "new-file-key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("stale source binding accepted")
 	}
 	file.Set("file_hash", strings.Repeat("a", 64))
 	page.Set("ocr_cells_json", strings.Replace(string(cells), "literal", "edited", 1))
 	save()
-	if service.taskSourceRegion(event, file, 1, "key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("changed evidence retained trusted region")
 	}
 	page.Set("ocr_cells_json", string(cells))
 	page.Set("ocr_source_binding_json", "")
 	save()
-	if service.taskSourceRegion(event, file, 1, "key") != nil {
+	if region, staleBasis := service.taskSourcePosition(event, file, 1, "key", "pdf-key"); region != nil || staleBasis == "" || staleBasis == basis {
 		t.Fatal("legacy boxes were treated as trustworthy")
+	}
+}
+
+func TestScanRegionsBindEntryCSVFileAndPhysicalPage(t *testing.T) {
+	app := newAssistVisibilityApp(t)
+	_, _, page := newAssistVisibilityFixture(t, app)
+	for _, name := range []string{"scan_source_regions_json", "reviewed_source_region_json"} {
+		if field := page.Collection().Fields.GetByName(name); field == nil || !field.GetHidden() {
+			t.Fatalf("public pages must not expose internal position data in %s", name)
+		}
+	}
+	files, _ := app.FindCollectionByNameOrId("project_files")
+	file := core.NewRecord(files)
+	file.Id = "boundscanfile01"
+	file.Set("project", page.GetString("project"))
+	file.Set("file_hash", strings.Repeat("b", 64))
+	page.Set("project_file", file.Id)
+
+	candidate := ocrengine.SourceRect{X: 0.1, Y: 0.2, Width: 0.4, Height: 0.12}
+	auto := newEntrySourceRegions(page, file, 1)
+	auto.Candidates = []ocrengine.SourceRect{candidate}
+	write := func(field string, data scanSourceRegions) {
+		t.Helper()
+		raw, err := json.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page.Set(field, string(raw))
+	}
+	write("scan_source_regions_json", auto)
+	read := func() *sourceRegion { return entrySourceRegion(page, file, 1, "asset") }
+	if got := read(); got == nil || got.Rect != nil || len(got.Candidates) != 1 {
+		t.Fatal("ambiguous evidence should offer choices on the full page")
+	}
+	corrected := newEntrySourceRegions(page, file, 1)
+	corrected.Rect = &ocrengine.SourceRect{X: 0.11, Y: 0.19, Width: 0.4, Height: 0.14}
+	write("reviewed_source_region_json", corrected)
+	auto.Rect = &candidate
+	write("scan_source_regions_json", auto)
+	if got := read(); got == nil || got.Rect == nil || *got.Rect != *corrected.Rect {
+		t.Fatal("rescanning replaced the reviewed region")
+	}
+	if got := entrySourceRegion(page, file, 2, "other-asset"); got != nil {
+		t.Fatal("region reused on next page")
+	}
+	file.Set("file_hash", strings.Repeat("a", 64))
+	if got := read(); got == nil || got.Rect != nil || len(got.Candidates) != 0 {
+		t.Fatal("region reused after changing the PDF")
+	}
+	file.Set("file_hash", strings.Repeat("b", 64))
+	original := page.GetString("ocr_row_json")
+	page.Set("ocr_row_json", `{"词条":"changed"}`)
+	if got := read(); got == nil || got.Rect != nil || len(got.Candidates) != 0 {
+		t.Fatal("region reused after changing the CSV source row")
+	}
+	page.Set("ocr_row_json", original)
+	page.Id = "otherentry00001"
+	if got := read(); got == nil || got.Rect != nil || len(got.Candidates) != 0 {
+		t.Fatal("region moved across entries on the same source page")
 	}
 }
 

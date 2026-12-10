@@ -1,0 +1,257 @@
+<template>
+  <section class="card project-section" aria-labelledby="source-feedback-heading">
+    <h3 id="source-feedback-heading">原文定位反馈</h3>
+    <p v-if="accessLost" role="alert">已失去项目管理权限。</p>
+    <template v-else>
+      <AppButton size="sm" :disabled="busy" @click="load(0)">刷新待核对反馈</AppButton>
+      <p v-if="message" role="status">{{ message }}</p>
+      <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+      <p v-if="busy && !items.length" role="status">正在读取反馈…</p>
+      <p v-else-if="!items.length && !error" class="text-muted">暂无待核对反馈。</p>
+      <ul v-else class="feedback-list">
+        <li v-for="item in items" :key="item.id">
+          <strong>{{ kinds[item.kind] || item.kind }}</strong>
+          · 条目 {{ item.pageNumber || item.entryId }} · PDF 物理第 {{ item.physicalPage }} 页
+          <p v-if="item.entryLabel" class="text-sm">{{ item.entryLabel }}</p>
+          <p v-if="item.note" class="text-sm">{{ item.note }}</p>
+          <AppButton v-if="selected?.id !== item.id" size="sm" :disabled="busy" @click="open(item)">
+            核对原文
+          </AppButton>
+          <template v-else>
+            <AppButton size="sm" :disabled="busy" @click="close">收起原文</AppButton>
+            <p v-if="loadingPreview" role="status">正在读取反馈所用的 PDF…</p>
+            <p v-if="previewError" role="alert">
+              {{ previewError }}
+              <AppButton size="sm" @click="open(item)">重新读取原文</AppButton>
+            </p>
+            <template v-if="url">
+              <p class="text-sm">{{ fileName }} · PDF 物理第 {{ item.physicalPage }} 页</p>
+              <div class="feedback-actions" aria-label="核对位置">
+                <AppButton
+                  v-for="option in views"
+                  :key="option.key"
+                  size="sm"
+                  :aria-pressed="view === option.key"
+                  @click="view = option.key"
+                  >{{ option.label }}</AppButton
+                >
+              </div>
+              <div class="feedback-viewer">
+                <PdfSinglePageViewer
+                  :src="url"
+                  :page-number="item.physicalPage"
+                  :source-region="region"
+                  :watermark-user-id="userId"
+                  :watermark-project-id="projectId"
+                  retry-enabled
+                  @retry="open(item)"
+                  @page-rendered="painted = $event"
+                  @preview-error="painted = null"
+                  @show-full-page="view = 'full'"
+                />
+              </div>
+            </template>
+            <p v-if="item.suggestedRect && url && !canAccept" class="text-sm">
+              请查看建议框，核对后可采纳。
+            </p>
+            <div class="feedback-actions mt-2">
+              <AppButton
+                v-if="item.suggestedRect"
+                variant="primary"
+                :disabled="busy || !canAccept"
+                @click="decide('accept')"
+                >采纳建议框</AppButton
+              >
+              <AppButton :disabled="busy" @click="decide('dismiss')"
+                >已核对，保留共享定位</AppButton
+              >
+            </div>
+          </template>
+        </li>
+      </ul>
+      <div v-if="offset || hasMore" class="feedback-actions">
+        <AppButton size="sm" :disabled="busy || !offset" @click="load(Math.max(0, offset - limit))"
+          >上一页</AppButton
+        >
+        <AppButton size="sm" :disabled="busy || !hasMore" @click="load(offset + limit)"
+          >下一页</AppButton
+        >
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import AppButton from '@/components/AppButton.vue'
+import PdfSinglePageViewer from '@/components/editor/PdfSinglePageViewer.vue'
+import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
+import { fetchProjectPdfPreview, getProjectFile } from '@/services/projectFilesService'
+import { listSourceFeedback, reviewSourceFeedback } from '@/services/sourceLocalizationService'
+import { currentUserId } from '@/services/authService'
+import { getPbMessage } from '@/utils/pbErrors'
+
+const props = defineProps({ projectId: { type: String, required: true } })
+const userId = currentUserId()
+const kinds = {
+  wrong_entry: '框错条目',
+  incomplete: '框不完整',
+  missing: '完全漏框',
+  wrong_page: '页码有误'
+}
+const limit = 20
+const items = ref([])
+const offset = ref(0)
+const hasMore = ref(false)
+const selected = ref(null)
+const view = ref('full')
+const views = computed(() =>
+  [
+    { key: 'full', label: '整页' },
+    { key: 'currentRect', label: '反馈时的位置' },
+    { key: 'sharedRect', label: '反馈时的共享框' },
+    { key: 'suggestedRect', label: '建议框' }
+  ].filter((option) => option.key === 'full' || selected.value?.[option.key])
+)
+const region = computed(() => {
+  const rect = selected.value?.[view.value]
+  return rect
+    ? { rect, entryId: selected.value.entryId, physicalPage: selected.value.physicalPage }
+    : null
+})
+const url = ref('')
+const painted = ref(null)
+const canAccept = computed(() => {
+  const item = selected.value
+  const frame = painted.value
+  return Boolean(
+    item?.suggestedRect &&
+    view.value === 'suggestedRect' &&
+    frame?.rect &&
+    frame.src === url.value &&
+    frame.page === item.physicalPage &&
+    ['x', 'y', 'width', 'height'].every((key) => frame.rect[key] === item.suggestedRect[key])
+  )
+})
+const fileName = ref('')
+const busy = ref(false)
+const loadingPreview = ref(false)
+const previewError = ref('')
+const error = ref('')
+const message = ref('')
+const { capture, cancel, invalidate, accessLost } = useProtectedPageScope(() => {
+  items.value = []
+  clearPreview()
+  error.value = ''
+  message.value = ''
+})
+function clearPreview() {
+  selected.value = null
+  painted.value = null
+  view.value = 'full'
+  if (url.value) URL.revokeObjectURL(url.value)
+  url.value = ''
+  fileName.value = ''
+  previewError.value = ''
+  loadingPreview.value = false
+}
+function close() {
+  cancel()
+  clearPreview()
+}
+async function load(start) {
+  close()
+  busy.value = true
+  error.value = ''
+  const request = capture()
+  try {
+    let result = await listSourceFeedback(props.projectId, start, limit, request.signal)
+    if (start && !result.items.length && request.isCurrent()) {
+      start = 0
+      result = await listSourceFeedback(props.projectId, start, limit, request.signal)
+    }
+    if (!request.isCurrent()) return
+    items.value = result.items
+    offset.value = start
+    hasMore.value = result.hasMore
+  } catch (cause) {
+    if (request.isCurrent() && !invalidate(cause, request)) {
+      error.value = getPbMessage(cause, '读取反馈失败，请刷新重试。')
+    }
+  } finally {
+    if (request.isCurrent()) busy.value = false
+    request.finish()
+  }
+}
+async function open(item) {
+  close()
+  selected.value = item
+  message.value = ''
+  error.value = ''
+  loadingPreview.value = true
+  const request = capture()
+  try {
+    if (!item.fileVersion) throw new Error('提交反馈时尚未确认 PDF 版本，可核对说明后标记已处理。')
+    const file = await getProjectFile(item.fileId, { signal: request.signal })
+    if (
+      file.project !== props.projectId ||
+      file.file_hash !== item.fileVersion ||
+      file.status !== 'ready' ||
+      item.physicalPage > file.page_count
+    ) {
+      throw new Error('反馈绑定的文件版本或页码已变更。')
+    }
+    const blob = await fetchProjectPdfPreview(file, { signal: request.signal })
+    if (!request.isCurrent()) return
+    url.value = URL.createObjectURL(blob)
+    fileName.value = file.original_filename || file.file
+  } catch (cause) {
+    if (request.isCurrent() && !invalidate(cause, request))
+      previewError.value = getPbMessage(cause, '无法读取反馈对应的 PDF。')
+  } finally {
+    if (request.isCurrent()) loadingPreview.value = false
+    request.finish()
+  }
+}
+async function decide(decision) {
+  if (!selected.value || busy.value || (decision === 'accept' && !canAccept.value)) return
+  const request = capture()
+  busy.value = true
+  error.value = ''
+  try {
+    await reviewSourceFeedback(props.projectId, selected.value.id, decision, request.signal)
+    if (!request.isCurrent()) return
+    message.value = decision === 'accept' ? '已更新此条目的共享定位。' : '已处理反馈，保留原定位。'
+    await load(offset.value)
+  } catch (cause) {
+    if (request.isCurrent() && !invalidate(cause, request))
+      error.value = getPbMessage(cause, '处理失败，请刷新后重新核对。')
+  } finally {
+    if (request.isCurrent()) busy.value = false
+    request.finish()
+  }
+}
+onMounted(() => load(0))
+onBeforeUnmount(clearPreview)
+</script>
+
+<style scoped>
+.feedback-list {
+  list-style: none;
+  padding: 0;
+}
+.feedback-list li {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.feedback-viewer {
+  height: min(60vh, 38rem);
+  margin-top: var(--space-2);
+}
+</style>

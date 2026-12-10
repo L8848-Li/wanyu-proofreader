@@ -121,6 +121,7 @@ func newOCRJobHash() string {
 
 func (s *importService) registerOCR() {
 	s.app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		e.Router.POST("/api/fangji/projects/{projectId}/source-regions/locate", s.locateCSVPage).Bind(apis.RequireAuth("users"))
 		e.Router.POST(
 			"/api/fangji/projects/{projectId}/imports/ocr",
 			s.startOCR,
@@ -269,9 +270,8 @@ func (s *importService) processOCR(work importWork) {
 		fail("OCR_ENGINE_DISABLED", "识别能力当前未启用，请配置本地 OCR worker 后重试。", nil)
 		return
 	}
-	endpoint, token := strings.TrimSpace(os.Getenv("OCR_WORKER_URL")), os.Getenv("OCR_WORKER_TOKEN")
-	workerURL, err := url.Parse(endpoint)
-	if err != nil || workerURL.Scheme != "http" || workerURL.User != nil || workerURL.RawQuery != "" || workerURL.Fragment != "" || len(token) < 32 || !localOCRHost(workerURL.Hostname()) {
+	workerURL, token, configured := configuredOCRWorker()
+	if !configured {
 		fail("OCR_WORKER_UNAVAILABLE", "本地识别 worker 尚未配置或不可用。", nil)
 		return
 	}
@@ -329,7 +329,7 @@ func (s *importService) processOCR(work importWork) {
 		failPage := func(code, message string, cause error) {
 			fail(code, fmt.Sprintf("PDF 物理第 %d 页：%s", page, message), cause)
 		}
-		result, err := s.recognizeOCRPage(client, file, workerURL, token, work.requestID, page, options.Language)
+		result, err := s.recognizeOCRPage(ctx, client, file, workerURL, "/v1/recognize", token, work.requestID, page, options.Language)
 		// Check before recording a failed page: the request inherits ctx and is
 		// cancelled by OnTerminate even when the local worker is healthy.
 		if ctx.Err() != nil {
@@ -457,7 +457,7 @@ func newOCRHTTPClient() *http.Client {
 	return &http.Client{Timeout: 100 * time.Second, Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("redirect denied") }}
 }
 
-func (s *importService) recognizeOCRPage(client *http.Client, file *core.Record, workerURL *url.URL, token, requestID string, page int, language string) (ocrengine.Result, error) {
+func (s *importService) recognizeOCRPage(ctx context.Context, client *http.Client, file *core.Record, workerURL *url.URL, path, token, requestID string, page int, language string) (ocrengine.Result, error) {
 	var result ocrengine.Result
 	reader, closeFn, err := s.openRecordFile(file, "file")
 	if err != nil {
@@ -465,13 +465,9 @@ func (s *importService) recognizeOCRPage(client *http.Client, file *core.Record,
 	}
 	defer closeFn()
 	target := *workerURL
-	target.Path = "/v1/recognize"
+	target.Path = path
 	target.RawQuery = url.Values{"page": {strconv.Itoa(page)}, "language": {language}}.Encode()
-	baseContext := s.imageContext
-	if baseContext == nil {
-		baseContext = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(baseContext, 100*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 100*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, "POST", target.String(), io.LimitReader(reader, maxPDFBytes+1))
 	if err != nil {
