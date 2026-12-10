@@ -16,45 +16,49 @@
         >
       </div>
       <div class="pdf-toolbar-group">
-        <button
-          type="button"
-          class="pdf-tool pdf-tool--icon"
-          :disabled="zoomPercent <= minZoom"
-          aria-label="缩小"
-          @click="setZoom((zoomPercent - 25) / 100)"
-        >
-          <AppIcon name="zoom-out" />
+        <div class="pdf-zoom-stepper" role="group" aria-label="原文缩放">
+          <button
+            type="button"
+            class="pdf-tool pdf-tool--icon"
+            :disabled="zoomPercent <= minZoom"
+            aria-label="缩小"
+            @click="setZoom((zoomPercent - 25) / 100)"
+          >
+            <AppIcon name="zoom-out" />
+          </button>
+          <label class="pdf-zoom-control">
+            <input
+              class="form-control pdf-zoom-input"
+              type="number"
+              inputmode="numeric"
+              :min="minZoom"
+              :max="maxZoom"
+              :value="zoomDraft ?? zoomPercent"
+              aria-label="原文缩放百分比"
+              @input="zoomDraft = $event.target.value"
+              @change="applyZoomInput"
+              @blur="zoomDraft !== null && applyZoomInput($event)"
+              @keydown.enter.prevent="applyZoomInput"
+            />
+            <span aria-hidden="true">%</span>
+          </label>
+          <button
+            type="button"
+            class="pdf-tool pdf-tool--icon"
+            :disabled="zoomPercent >= maxZoom"
+            aria-label="放大"
+            @click="setZoom((zoomPercent + 25) / 100)"
+          >
+            <AppIcon name="zoom-in" />
+          </button>
+        </div>
+        <button type="button" class="pdf-tool pdf-fit" title="适合宽度" @click="resetView">
+          <AppIcon name="fit-width" /><span>适合宽度</span>
         </button>
-        <label class="pdf-zoom-control">
-          <input
-            class="form-control pdf-zoom-input"
-            type="number"
-            inputmode="numeric"
-            :min="minZoom"
-            :max="maxZoom"
-            :value="zoomDraft ?? zoomPercent"
-            aria-label="原文缩放百分比"
-            @input="zoomDraft = $event.target.value"
-            @change="applyZoomInput"
-            @blur="zoomDraft !== null && applyZoomInput($event)"
-            @keydown.enter.prevent="applyZoomInput"
-          />
-          <span aria-hidden="true">%</span>
-        </label>
-        <button
-          type="button"
-          class="pdf-tool pdf-tool--icon"
-          :disabled="zoomPercent >= maxZoom"
-          aria-label="放大"
-          @click="setZoom((zoomPercent + 25) / 100)"
-        >
-          <AppIcon name="zoom-in" />
-        </button>
-        <button type="button" class="pdf-tool" @click="resetView">适合宽度</button>
       </div>
       <slot name="position-tools" />
       <details class="pdf-display-options" @keydown.esc="closeDisplayOptions">
-        <summary class="pdf-tool">显示选项</summary>
+        <summary class="pdf-tool"><AppIcon name="settings" />显示选项</summary>
         <div class="pdf-display-controls">
           <div class="pdf-toolbar-group">
             <button type="button" class="pdf-tool" @click="rotateClockwise">旋转 90°</button>
@@ -831,6 +835,7 @@ onBeforeUnmount(async () => {
   flex-direction: column;
   overflow: hidden;
   background: var(--pdf-track);
+  container-type: inline-size;
 }
 
 .pdf-viewer:fullscreen {
@@ -898,7 +903,17 @@ onBeforeUnmount(async () => {
 }
 
 .pdf-display-options > summary {
-  align-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+}
+.pdf-display-options > summary::-webkit-details-marker {
+  display: none;
+}
+.pdf-display-options > summary .app-icon {
+  width: 1em;
+  height: 1em;
 }
 
 .pdf-display-controls {
@@ -943,6 +958,7 @@ onBeforeUnmount(async () => {
 
 .pdf-page-label {
   min-width: 48px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
   font-size: 0.8rem;
   text-align: center;
@@ -957,9 +973,74 @@ onBeforeUnmount(async () => {
   font-size: 0.8rem;
 }
 
+.pdf-zoom-stepper,
+.pdf-toolbar :deep(.pdf-page-navigation) {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.pdf-zoom-stepper .pdf-tool--icon,
+.pdf-toolbar :deep(.pdf-page-navigation .pdf-tool--icon) {
+  border-color: transparent;
+  background: transparent;
+}
+.pdf-zoom-control,
+.pdf-toolbar :deep(.pdf-page-control) {
+  border-inline: 1px solid var(--line-faint);
+}
+.pdf-zoom-control {
+  gap: 0;
+  padding-inline-end: var(--space-1);
+}
+.pdf-zoom-stepper .pdf-zoom-input,
+.pdf-toolbar :deep(.pdf-page-input) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.pdf-fit .app-icon {
+  display: none;
+}
+@container (max-width: 23rem) {
+  .pdf-zoom-stepper .pdf-zoom-input {
+    width: 4ch;
+    padding-inline: 0;
+  }
+  .pdf-toolbar .pdf-fit {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--control-height-touch);
+    padding-inline: var(--space-1);
+  }
+  .pdf-fit .app-icon {
+    display: block;
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  .pdf-fit span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
 .pdf-zoom-input {
-  width: 4.2rem;
-  padding: 0.25rem 0.4rem;
+  width: 3.4rem;
+  padding: 0.25rem var(--space-1);
+  appearance: textfield;
+}
+.pdf-zoom-input::-webkit-inner-spin-button,
+.pdf-zoom-input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .pdf-zoom-slider {

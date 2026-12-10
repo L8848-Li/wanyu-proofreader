@@ -8,7 +8,9 @@
         :aria-pressed="method === item.key"
         @click="$emit('select', item.key)"
       >
-        <strong><AppIcon :name="item.icon" />{{ item.label }}</strong>
+        <AppIcon class="import-symbol" :name="item.icon" />
+        <AppIcon v-if="method === item.key" class="import-check" name="check" />
+        <strong>{{ item.label }}</strong>
         <span>{{ item.description }}</span>
       </button>
     </div>
@@ -18,8 +20,8 @@
         query: projectId ? { project: projectId, method } : {}
       }"
       class="back-link"
-      >查看材料格式与准备说明 →</RouterLink
-    >
+      >查看材料格式与准备说明 <AppIcon name="arrow"
+    /></RouterLink>
   </section>
 </template>
 <script setup>

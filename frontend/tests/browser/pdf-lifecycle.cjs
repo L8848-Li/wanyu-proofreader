@@ -935,7 +935,7 @@ async function main() {
         const scan = page.locator('#review-source .pdf-scroll')
         const hasRoomForScan = async () => {
           assert.ok(
-            (await scan.boundingBox()).height >= 120,
+            (await scan.boundingBox()).height >= 200,
             'source controls leave room to read and drag'
           )
         }
@@ -946,6 +946,10 @@ async function main() {
         await page.getByRole('button', { name: '定位反馈' }).click()
         await page.getByRole('button', { name: '调整定位框' }).click()
         await page.locator('.position-handle--right').waitFor()
+        for (const button of await page.locator('.repair-actions button').all()) {
+          const { width, height } = await button.boundingBox()
+          assert.ok(width >= 44 && height >= 44, 'repair actions keep a full touch target')
+        }
         await hasRoomForScan()
         await page.getByRole('button', { name: '查看修正局部' }).click()
         await page.getByRole('img', { name: '本条原文局部' }).waitFor()

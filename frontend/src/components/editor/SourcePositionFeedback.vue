@@ -20,11 +20,12 @@
     >
       <form @submit.prevent="submit">
         <header class="position-header">
+          <AppIcon name="annotation" class="app-icon--section" />
           <div class="position-heading">
             <h3 id="source-position-title">原文定位反馈</h3>
-            <span class="position-page">物理第 {{ physicalPage }} 页</span>
+            <p>管理员核对后可更新共享定位。</p>
           </div>
-          <p>管理员核对后可更新共享定位。</p>
+          <span class="position-page">物理第 {{ physicalPage }} 页</span>
         </header>
         <div class="position-fields">
           <label>
@@ -182,10 +183,13 @@ onBeforeUnmount(() => controller?.abort())
   padding: var(--space-4) var(--space-5);
 }
 .position-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
   border-bottom: 1px solid var(--line);
-  background: var(--surface-raised);
+  background: linear-gradient(120deg, var(--primary-light), var(--surface));
 }
-.position-heading,
 .position-geometry {
   display: flex;
   flex-wrap: wrap;
@@ -209,9 +213,10 @@ onBeforeUnmount(() => controller?.abort())
 }
 .position-page {
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--primary-line);
-  border-radius: var(--radius-sm);
-  background: var(--primary-glow-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
   color: var(--primary);
   font-size: var(--text-xs);
   white-space: nowrap;
@@ -231,6 +236,10 @@ onBeforeUnmount(() => controller?.abort())
 .position-fields textarea {
   resize: vertical;
 }
+.position-geometry {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px dashed var(--line);
+}
 .position-attach,
 .position-actions {
   display: flex;
@@ -249,6 +258,15 @@ onBeforeUnmount(() => controller?.abort())
   justify-content: flex-end;
   border-top: 1px solid var(--line);
   background: var(--surface-raised);
+}
+@media (max-width: 430px) {
+  .position-header {
+    grid-template-columns: auto 1fr;
+  }
+  .position-page {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 @media (max-width: 640px) {
   .position-header,

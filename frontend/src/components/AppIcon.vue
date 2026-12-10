@@ -12,37 +12,57 @@
     aria-hidden="true"
     focusable="false"
   >
+    <path
+      v-if="washes[name]"
+      :d="washes[name]"
+      fill="currentColor"
+      fill-opacity=".14"
+      stroke="none"
+    />
     <path :d="paths[name] || paths.project" />
   </svg>
 </template>
 <script setup>
 defineProps({ name: { type: String, default: 'project' } })
+// Each tint sits behind its outline so the same glyph also works in monochrome.
+const washes = {
+  source: 'M12 6Q8 3 3 4v14q5-1 9 2Z',
+  table: 'M4 5h16v5H4zM4 10h5v10H4z',
+  'text-extract': 'M5 4h9l4 4v2H5z',
+  'archive-box': 'M3 5h18v5H3z',
+  'scan-lines': 'M6 8h12v8H6z',
+  annotation: 'M4 5h16v11H9l-5 4z',
+  'frame-edit': 'm10 19 1-4 8-8 3 3-8 8z',
+  'zoom-in': 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
+  'zoom-out': 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z'
+}
 const frameCorners =
-  'M8 3.5H5.5a2 2 0 0 0-2 2V8m12.5-4.5h2.5a2 2 0 0 1 2 2V8M3.5 16v2.5a2 2 0 0 0 2 2H8m8 0h2.5a2 2 0 0 0 2-2V16'
+  'M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3'
 const zoomLens = 'M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l5.5 5.5M7.5 10h5'
 const paths = {
   keyboard:
     'M3 5h18v14H3V5Zm3 3h.01M10 8h.01M14 8h.01M18 8h.01M6 11h.01M10 11h.01M14 11h.01M18 11h.01M7 15h10',
   search: 'M21 21l-5-5m2-6a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
-  chevron: 'm6 9 6 6 6-6',
-  'chevron-up': 'm6 15 6-6 6 6',
-  'chevron-left': 'm14.5 5.5-6.5 6.5 6.5 6.5',
-  'chevron-right': 'm9.5 5.5 6.5 6.5-6.5 6.5',
+  chevron: 'm6.5 9.5 5.5 5 5.5-5',
+  'chevron-up': 'm6.5 14.5 5.5-5 5.5 5',
+  'chevron-left': 'm14.5 6-6 6 6 6',
+  'chevron-right': 'm9.5 6 6 6-6 6',
   'zoom-in': zoomLens + 'M10 7.5v5',
   'zoom-out': zoomLens,
-  'scan-lines': frameCorners + 'M7.5 9.5h9m-9 5h6',
-  'frame-check': frameCorners + 'M7.5 12l3 3 6-6',
+  'fit-width': 'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+  'scan-lines': frameCorners + 'M7.5 9h9m-9 3h9m-9 3h5',
+  'frame-check': frameCorners + 'M7.5 12l3.2 3.2 6-6.6',
   'frame-edit':
-    'M8 3.5H5.5a2 2 0 0 0-2 2V8m12.5-4.5h2.5a2 2 0 0 1 2 2M3.5 15.5v3a2 2 0 0 0 2 2H8m2-.5 1-4 7.2-7.2a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1L14 19l-4 1Zm6.6-9.6 3 3',
+    'M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1M4 16v3a1 1 0 0 0 1 1h3m2-1 1-4 7.4-7.4a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L14 18l-4 1Zm6.7-9.7 3 3',
   annotation:
-    'M6.5 4h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 3v-3.8a3 3 0 0 1-1-2.2V7a3 3 0 0 1 3-3ZM8 9h8m-8 4h5',
-  'line-add': 'M3.5 5.5h17m-17 5.5h10m-10 5.5h6M17 13v8m-4-4h8',
+    'M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v7.5A2.5 2.5 0 0 1 18 17h-7l-6 4v-4.2a2.5 2.5 0 0 1-1.5-2.3V7A2.5 2.5 0 0 1 6 4.5ZM7.5 9h9m-9 4H13',
+  'line-add': 'M4 6h16M4 11h10M4 16h6m7-3v7m-3.5-3.5h7',
   table:
-    'M5.5 4h13a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3.5 9h17m-17 5.5h17M10 9v11',
+    'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-2 6h16m-16 5h16M9.5 10v10',
   'text-extract':
-    'M11 20H6a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2V10M8 8h6m-6 4h3m2 5h8m-3-3 3 3-3 3',
+    'M10 20H6a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 6 4h8l4 4v3M14 4v4h4M8 10h3m-3 4h3m2 3h8m-3-3 3 3-3 3',
   'archive-box':
-    'M4.5 4.5h15a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM5 9.5v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9m-9.5 4h5',
+    'M4 4.5h16a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM5 9.5v9a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9M9 12.5v2h6v-2',
   workspace:
     'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM9 4v16m3-11h6m-6 4h4',
   pencil: 'm4 16-.8 4.8L8 20l12-12a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Zm0 0 4 4M14 6l4 4',
@@ -51,7 +71,7 @@ const paths = {
   task: 'M8 5H5v16h14V5h-3M8 3h8v4H8V3Zm0 9 2 2 5-5M8 18h8',
   project: 'M3 7V4h7l2 3h9v13H3V7Z',
   ranking: 'M3 13h6v7H3zm6-9h6v16H9zm6 5h6v11h-6',
-  source: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15',
+  source: 'M12 6Q8 3.2 3 4.3v14.2q5-1.2 9 1.5 4-2.7 9-1.5V4.3Q16 3.2 12 6Zm0 0v14M6.5 8.4l2.5.7',
   settings: 'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M9 15v6',
   menu: 'M4 6h16M4 12h16M4 18h16',
   arrow: 'M5 12h14m-5-5 5 5-5 5',
@@ -59,7 +79,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   help: 'M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 4h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',
   alert: 'M12 3 2 21h20L12 3Zm0 6v5m0 3h.01',
-  refresh: 'M20 8a8 8 0 1 0 0 8M20 3v5h-5',
+  refresh: 'M19.5 9a7.8 7.8 0 1 0 .2 5.5M20 4.5V9h-4.5',
   check: 'm5 12 4 4L19 6'
 }
 </script>
@@ -71,8 +91,8 @@ const paths = {
   flex: none;
   padding: var(--space-1);
   border: 1px solid var(--primary-line);
-  border-radius: var(--radius-sm);
-  background: var(--primary-glow-soft);
+  border-radius: var(--radius-mark);
+  background: var(--primary-light);
   color: var(--primary);
 }
 </style>

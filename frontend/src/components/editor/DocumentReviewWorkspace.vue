@@ -230,7 +230,7 @@
             >
               <AppIcon name="scan-lines" />
               <span
-                ><strong>{{ candidates.length }} 个候选框</strong> · 点选原文中的框查看局部</span
+                ><strong>{{ candidates.length }} 个候选框</strong> 点选原文中的框查看局部</span
               >
             </p>
           </template>
@@ -859,7 +859,7 @@ function applyPdfPageInput() {
   padding: var(--space-2) var(--space-3);
   border-inline-start: 3px solid var(--primary);
   border-bottom: 1px solid var(--primary-line);
-  background: var(--surface-raised);
+  background: var(--paper-quiet);
 }
 .position-hint {
   display: flex;
@@ -875,7 +875,13 @@ function applyPdfPageInput() {
   color: var(--primary);
 }
 .position-hint strong {
+  margin-inline-end: var(--space-1);
   color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.source-finding-note.position-hint {
+  padding-block: var(--space-2);
+  background: var(--primary-light);
 }
 .repair-actions {
   display: flex;
@@ -890,8 +896,9 @@ function applyPdfPageInput() {
   display: inline-flex;
   max-width: 100%;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--paper-quiet);
 }
 .source-view-options .pdf-tool {
   border: 0;
@@ -908,7 +915,13 @@ function applyPdfPageInput() {
 }
 @media (max-width: 768px) {
   .repair-actions .btn {
+    min-width: var(--control-height-touch);
     min-height: var(--control-height-touch);
+  }
+}
+@container (max-width: 21rem) {
+  .repair-actions .btn {
+    padding-inline: var(--space-1);
   }
 }
 @media (forced-colors: active) {

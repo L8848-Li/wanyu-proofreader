@@ -178,9 +178,11 @@ function cancel() {
   position: absolute;
   top: 0;
   right: 0;
-  min-width: 1.4em;
+  display: grid;
+  place-items: center;
+  min-width: 1.5em;
   padding-inline: 0.2em;
-  border-end-start-radius: var(--radius-key);
+  border-end-start-radius: var(--radius-sm);
   background: var(--document-mark);
   color: var(--document-paper);
   font-size: var(--text-xs);
@@ -190,6 +192,7 @@ function cancel() {
 }
 .position-candidate:is(:hover, :focus-visible) {
   border-style: solid;
+  background: color-mix(in srgb, var(--document-mark) 6%, transparent);
 }
 .position-candidate:focus-visible {
   outline: 2px solid var(--document-paper);

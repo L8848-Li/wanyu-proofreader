@@ -53,6 +53,7 @@
       loading-label="正在定位"
       @click="start"
     >
+      <AppIcon name="scan-lines" />
       {{
         scope === 'page'
           ? '只定位这一页'
@@ -71,15 +72,15 @@
       <dl class="result-counts">
         <div>
           <dt>默认局部</dt>
-          <dd>{{ totals.localized }} 条</dd>
+          <dd>{{ totals.localized }} <small>条</small></dd>
         </div>
         <div>
           <dt>整页有候选</dt>
-          <dd>{{ totals.candidates }} 条</dd>
+          <dd>{{ totals.candidates }} <small>条</small></dd>
         </div>
         <div>
           <dt>无可靠框</dt>
-          <dd>{{ totals.fallback }} 条</dd>
+          <dd>{{ totals.fallback }} <small>条</small></dd>
         </div>
       </dl>
     </div>
@@ -193,7 +194,8 @@ defineExpose({ busy })
   gap: var(--space-4);
   min-width: 0;
   margin-block-start: var(--space-4);
-  padding: clamp(var(--space-3), 2vw, var(--space-5));
+  --localization-inset: clamp(var(--space-3), 2vw, var(--space-5));
+  padding: 0 var(--localization-inset) var(--localization-inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -203,6 +205,11 @@ defineExpose({ busy })
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
+  margin-inline: calc(-1 * var(--localization-inset));
+  padding: var(--space-4) var(--localization-inset);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-block-end: 1px solid var(--line-faint);
+  background: linear-gradient(110deg, var(--primary-glow), transparent);
 }
 .localization-heading h5 {
   margin-block-end: var(--space-1);
@@ -225,6 +232,7 @@ defineExpose({ busy })
   padding: var(--space-3);
   border-radius: var(--radius);
   background: var(--paper-quiet);
+  border: 1px solid var(--line-faint);
 }
 .source-verification label {
   display: flex;
@@ -249,16 +257,26 @@ defineExpose({ busy })
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--line);
 }
-.localization-result p,
-.result-counts {
+.localization-result p {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
 }
 .result-counts {
-  gap: var(--space-2) var(--space-5);
-  margin-block-start: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-start: var(--space-3);
+  padding: var(--space-3) 0;
+  border: 1px solid var(--line-faint);
+  border-radius: var(--radius);
+  background: var(--paper-quiet);
+}
+.result-counts > div {
+  padding-inline: clamp(var(--space-2), 1.5vw, var(--space-4));
+}
+.result-counts > div + div {
+  border-inline-start: 1px solid var(--line);
 }
 .result-counts dt {
   color: var(--ink-muted);
@@ -266,8 +284,13 @@ defineExpose({ busy })
 }
 .result-counts dd {
   color: var(--ink);
-  font-weight: 650;
+  margin: var(--space-1) 0 0;
+  font: 650 var(--text-xl) / 1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+.result-counts small {
+  font: 400 var(--text-xs) / 1 var(--font-ui);
+  color: var(--ink-muted);
 }
 .localization .alert {
   margin: 0;
