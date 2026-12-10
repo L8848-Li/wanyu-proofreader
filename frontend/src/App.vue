@@ -7,11 +7,13 @@
     >
       <RouterView :key="auth.user?.id || 'anonymous'" />
     </AppShell>
-    <RouterView
-      v-else-if="!route.meta.requiresAuth || protectedViewReady"
-      :key="route.meta.requiresAuth ? auth.user?.id || 'anonymous' : 'public'"
-    />
-    <main v-else class="auth-pending" role="status">正在更新登录状态…</main>
+    <AppPageFrame v-else>
+      <RouterView
+        v-if="!route.meta.requiresAuth || protectedViewReady"
+        :key="route.meta.requiresAuth ? auth.user?.id || 'anonymous' : 'public'"
+      />
+      <main v-else class="auth-pending" role="status">正在更新登录状态…</main>
+    </AppPageFrame>
   </AppErrorBoundary>
 </template>
 
@@ -21,6 +23,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { resolveNavigation } from '@/lib/access'
 import AppErrorBoundary from '@/components/AppErrorBoundary.vue'
+import AppPageFrame from '@/components/AppPageFrame.vue'
 import AppShell from '@/components/AppShell.vue'
 
 const auth = useAuthStore()

@@ -1,10 +1,97 @@
 const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
+const { installReviewRoutes } = require('./reviewFixture.cjs')
 
 async function fillLogin(page) {
   await page.getByLabel('昵称或邮箱', { exact: true }).fill('motion-fixture')
   await page.getByLabel('密码', { exact: true }).fill('MotionFixture123!')
+}
+
+async function checkProjectPdfFullscreen(page) {
+  const pdf = Buffer.from(
+    (await fs.readFile(path.join(__dirname, '../fixtures/review-pdf.base64'), 'utf8')).trim(),
+    'base64'
+  )
+  const project = 'project1'
+  const auth = {
+    token: `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64')}.fixture`,
+    record: { id: 'frame-fixture', role: 'user', name: '合成管理员' }
+  }
+  await installReviewRoutes(page)
+  await page.addInitScript(
+    (auth) => localStorage.setItem('pocketbase_auth', JSON.stringify(auth)),
+    auth
+  )
+  await page.route('**/api/collections/users/auth-refresh', (route) =>
+    route.fulfill({ json: auth })
+  )
+  await page.route('**/api/fangji/access-context', (route) =>
+    route.fulfill({ json: { managedProjectIds: [project], proofreadingProjectIds: [] } })
+  )
+  await page.route(`**/api/fangji/projects/${project}`, (route) =>
+    route.fulfill({ json: { id: project, name: '合成项目', capabilities: { canManage: true } } })
+  )
+  await page.route('**/api/collections/project_files/records?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 'file1',
+            collectionName: 'project_files',
+            project,
+            file: 'synthetic.pdf',
+            page_count: 2,
+            status: 'ready',
+            is_primary: true
+          }
+        ]
+      }
+    })
+  )
+  await page.route('**/api/files/token', (route) => route.fulfill({ json: { token: 'fixture' } }))
+  await page.route('**/api/files/project_files/file1/synthetic.pdf?*', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: pdf })
+  )
+  await page.goto(
+    `${process.env.REVIEW_BASE_URL}/admin/projects/${project}?section=materials&view=import&method=pdf`
+  )
+  const frame = page.locator('.page-frame')
+  await frame.locator('.trail-gold').evaluate(async (el) => {
+    const [animation] = el.getAnimations()
+    await animation.finished
+  })
+  await page.getByRole('button', { name: '预览原文', exact: true }).click()
+  const viewer = page.locator('.pdf-viewer')
+  await viewer.locator('.pdf-canvas').waitFor()
+  await viewer.getByText('显示选项', { exact: true }).click()
+  await viewer.getByRole('button', { name: '全屏', exact: true }).click()
+  await page.waitForFunction(() =>
+    document.fullscreenElement?.matches('.pdf-viewer:has(> .page-frame--fullscreen)')
+  )
+  assert.equal(await frame.count(), 1, 'one frame in fullscreen')
+  assert.equal(
+    await frame.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+    'the fullscreen frame is static'
+  )
+
+  await viewer.getByRole('button', { name: '退出全屏', exact: true }).click()
+  await page.waitForFunction(
+    () => !document.fullscreenElement && document.querySelector('.framed-page > .page-frame')
+  )
+  assert.equal(await frame.count(), 1, 'one frame after exiting fullscreen')
+  assert.equal(
+    await frame.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+    'exiting fullscreen stays static'
+  )
+
+  await page.getByRole('link', { name: '工作台', exact: true }).click()
+  await page.waitForURL('**/workspace')
+  assert.equal(await frame.locator('.trail-gold').evaluate((el) => el.getAnimations().length), 1)
+  console.log('PASS: project PDF fullscreen preserves one static frame on entry and exit')
 }
 
 async function main() {
@@ -22,6 +109,20 @@ async function main() {
       }
     })
     await page.goto(process.env.REVIEW_BASE_URL + '/login')
+    const frame = page.locator('.page-frame')
+    await page.getByRole('heading', { name: '登录', exact: true }).waitFor()
+    const loginFrame = await frame.elementHandle()
+    const travel = await frame.locator('.trail-gold').evaluate((el) => {
+      const [animation] = el.getAnimations()
+      animation.pause()
+      animation.currentTime = 0
+      const start = parseFloat(getComputedStyle(el).strokeDashoffset)
+      animation.currentTime = animation.effect.getTiming().duration / 2
+      const middle = parseFloat(getComputedStyle(el).strokeDashoffset)
+      animation.play()
+      return Math.abs(middle - start)
+    })
+    assert.ok(travel > 40, 'the highlight travels around the frame')
     const login = page.getByRole('button', { name: '登录', exact: true })
     await login.hover()
     assert.ok(await login.isDisabled())
@@ -53,6 +154,8 @@ async function main() {
       window.routeEntries.some((a) => a.effect.target.matches('.auth-content'))
     )
     assert.equal(await page.evaluate(() => document.activeElement.id), 'main-content')
+    assert.equal(await loginFrame.evaluate((el) => el.isConnected), false)
+    assert.equal(await frame.count(), 1)
     await page.evaluate(() => {
       const animation = window.routeEntries.at(-1)
       animation.pause()
@@ -62,6 +165,10 @@ async function main() {
     await page.evaluate(() => window.routeEntries.at(-1).play())
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(
+      await frame.locator('.frame-trail').evaluate((el) => getComputedStyle(el).display),
+      'none'
+    )
     const before = await page.evaluate(() => window.routeEntries.length)
     await page.getByRole('link', { name: '直接登录' }).click()
     await login.waitFor()
@@ -73,6 +180,25 @@ async function main() {
     assert.equal(await page.evaluate(() => window.routeEntries.length), before)
 
     await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(process.env.REVIEW_BASE_URL + '/learn/first-project')
+    await page.getByRole('heading', { name: '校对你的第一条词条' }).waitFor()
+    assert.equal(await frame.locator('.frame-trail').count(), 0)
+    await page.getByRole('button', { name: '从头重练' }).click()
+    await page.getByRole('dialog').waitFor()
+    const layerOrder = await frame.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const x = box.left + 3
+      const y = Math.min(innerHeight / 2, box.bottom - 16)
+      const underneath = document.elementFromPoint(x, y)?.closest('.modal-backdrop')
+      // Temporarily include the decorative layer in hit testing to check paint order.
+      el.style.pointerEvents = 'auto'
+      const onTop = el.contains(document.elementFromPoint(x, y))
+      el.style.removeProperty('pointer-events')
+      return { passesThrough: Boolean(underneath), onTop }
+    })
+    assert.deepEqual(layerOrder, { passesThrough: true, onTop: true })
+    await page.getByRole('button', { name: '保留进度' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.goto(process.env.REVIEW_BASE_URL + '/tests/fixtures/reka-controls.html')
     const compact = page.getByRole('button', { name: '保存', exact: true })
     const compactElement = await compact.elementHandle()
@@ -94,6 +220,8 @@ async function main() {
     await register.tap()
     assert.equal(await register.evaluate((el) => getComputedStyle(el).scale), 'none')
     console.log('PASS: route entry, landmark focus, mouse hover/reset, reduced motion and touch')
+
+    await checkProjectPdfFullscreen(await browser.newPage({ reducedMotion: 'no-preference' }))
   } finally {
     await browser.close()
   }
