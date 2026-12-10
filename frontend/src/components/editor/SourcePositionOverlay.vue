@@ -23,7 +23,7 @@
         @pointerdown.stop
         @click.stop="emit('select', candidate)"
       >
-        <span>候选 {{ index + 1 }}</span>
+        <span aria-hidden="true">{{ index + 1 }}</span>
       </button>
     </foreignObject>
     <foreignObject
@@ -164,11 +164,12 @@ function cancel() {
   height: 100%;
   display: block;
   box-sizing: border-box;
-  border: 2px solid var(--primary);
+  border: 2px solid var(--document-mark);
   background: transparent;
-  outline: 1px solid var(--surface);
+  outline: 1px solid var(--document-paper);
 }
 .position-candidate {
+  border-style: dashed;
   pointer-events: auto;
   cursor: pointer;
   padding: 0;
@@ -176,19 +177,46 @@ function cancel() {
 .position-candidate span {
   position: absolute;
   top: 0;
-  left: 0;
-  background: var(--surface);
-  color: var(--ink);
+  right: 0;
+  min-width: 1.4em;
+  padding-inline: 0.2em;
+  border-end-start-radius: var(--radius-key);
+  background: var(--document-mark);
+  color: var(--document-paper);
   font-size: var(--text-xs);
-  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.position-candidate:is(:hover, :focus-visible) {
+  border-style: solid;
 }
 .position-candidate:focus-visible {
-  outline: 3px solid var(--primary);
+  outline: 2px solid var(--document-paper);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 4px var(--document-mark);
 }
 .position-handle {
   position: absolute;
   touch-action: none;
   pointer-events: auto;
+}
+.position-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(1.4rem, 70%);
+  height: 6px;
+  border: 1px solid var(--document-paper);
+  border-radius: var(--radius-pill);
+  background: var(--document-mark);
+}
+.position-handle--right::after,
+.position-handle--left::after {
+  width: 6px;
+  height: min(1.4rem, 70%);
 }
 .position-handle--top,
 .position-handle--bottom {

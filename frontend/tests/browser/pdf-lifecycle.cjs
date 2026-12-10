@@ -928,6 +928,35 @@ async function main() {
       }
     )
     await scenario(
+      'repair-source-on-narrow-screen',
+      async (page) => {
+        await page.setViewportSize({ width: 320, height: 568 })
+        await page.getByRole('button', { name: '查看原文', exact: true }).click()
+        const scan = page.locator('#review-source .pdf-scroll')
+        const hasRoomForScan = async () => {
+          assert.ok(
+            (await scan.boundingBox()).height >= 120,
+            'source controls leave room to read and drag'
+          )
+        }
+        const candidate = page.getByRole('button', { name: '选择候选 1' })
+        await candidate.waitFor()
+        await hasRoomForScan()
+        await candidate.click()
+        await page.getByRole('button', { name: '定位反馈' }).click()
+        await page.getByRole('button', { name: '调整定位框' }).click()
+        await page.locator('.position-handle--right').waitFor()
+        await hasRoomForScan()
+        await page.getByRole('button', { name: '查看修正局部' }).click()
+        await page.getByRole('img', { name: '本条原文局部' }).waitFor()
+      },
+      false,
+      (page) =>
+        configurePageImages(page, {
+          candidates: [{ x: 0.1, y: 0.12, width: 0.48, height: 0.06 }]
+        })
+    )
+    await scenario(
       'source-read-failure',
       async (page, barrier) => {
         await barrier.release({ status: 503, body: 'Synthetic unavailable source' })

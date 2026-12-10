@@ -76,6 +76,8 @@
   margin-bottom: var(--space-5);
 }
 .project-import-method {
+  display: flex;
+  flex-direction: column;
   text-align: left;
   padding: var(--space-4);
   border: 1px solid var(--line);
@@ -89,9 +91,17 @@
   border-color: var(--primary);
   background: var(--primary-light);
 }
-.project-import-method strong,
-.project-import-method span {
-  display: block;
+.project-import-method strong {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.project-import-method .app-icon {
+  width: var(--text-entry);
+  height: var(--text-entry);
+  margin-block-start: 0.15em;
+  flex-shrink: 0;
+  color: var(--primary);
 }
 .project-import-method span {
   margin-top: var(--space-2);
@@ -404,7 +414,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (min-width: 480px) and (max-width: 768px) {
   .project-import-methods {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

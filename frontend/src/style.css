@@ -43,6 +43,7 @@
     var(--glass-rim), 2px 5px 9px -3px rgb(37 61 49 / 15%), 8px 26px 52px -16px rgb(24 54 41 / 26%);
   --surface: #fffef9;
   --on-fill: #fff;
+  --document-mark: #205c51; /* Fixed ink on the scan in both themes. */
   --document-paper: #fff; /* Scans with transparent pixels keep their original paper ground. */
   --surface-raised: #f9f8ef;
   --surface-nav: var(--surface-raised);

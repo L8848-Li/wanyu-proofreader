@@ -522,8 +522,8 @@
 }
 @media (max-width: 1100px) {
   .editor-layout.experience-workspace {
-    --stacked-pdf-share: 38fr;
-    --stacked-fields-share: 62fr;
+    --stacked-pdf-row: minmax(0, 38fr);
+    --stacked-fields-row: minmax(0, 62fr);
   }
   .editor-layout.experience-workspace,
   .editor-layout.experience-workspace.has-keyboard,
@@ -531,7 +531,7 @@
   .editor-layout.experience-workspace.pdf-unavailable {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows:
-      auto minmax(0, var(--stacked-pdf-share)) minmax(0, var(--stacked-fields-share))
+      auto var(--stacked-pdf-row) var(--stacked-fields-row)
       auto auto;
     padding: var(--space-2);
     gap: var(--space-1);
@@ -608,7 +608,7 @@
   }
   .editor-layout.experience-workspace.source-toggle-inline {
     grid-template-rows:
-      minmax(0, var(--stacked-pdf-share)) minmax(0, var(--stacked-fields-share))
+      var(--stacked-pdf-row) var(--stacked-fields-row)
       auto auto;
   }
   .editor-layout.experience-workspace.source-toggle-inline .source-panel {
@@ -642,8 +642,22 @@
 }
 @media (max-width: 1100px) and (max-height: 720px) {
   .editor-layout.experience-workspace {
-    --stacked-pdf-share: 48fr;
-    --stacked-fields-share: 52fr;
+    --stacked-pdf-row: minmax(0, 48fr);
+    --stacked-fields-row: minmax(0, 52fr);
+  }
+}
+@media (max-width: 1100px) {
+  /* Reserve room for the scan beneath wrapped controls. Short viewports can
+     scroll to the field header and its collapse control. */
+  .editor-layout.experience-workspace.positioning-source {
+    --stacked-pdf-row: minmax(34rem, 2fr);
+    --stacked-fields-row: minmax(14rem, 1fr);
+    overflow-y: auto;
+  }
+}
+@media (min-width: 640px) and (max-width: 1100px) {
+  .editor-layout.experience-workspace.positioning-source {
+    --stacked-pdf-row: minmax(18rem, 2fr);
   }
 }
 @media (max-width: 768px) {
@@ -744,7 +758,7 @@
   .editor-layout.experience-workspace.source-toggle-inline.has-keyboard:not(.keyboard-open) {
     grid-template-columns: minmax(0, 1fr) 44px;
     grid-template-rows:
-      minmax(0, var(--stacked-pdf-share)) minmax(0, var(--stacked-fields-share))
+      var(--stacked-pdf-row) var(--stacked-fields-row)
       auto;
   }
   .editor-layout.experience-workspace.source-toggle-inline.has-keyboard:not(.keyboard-open)

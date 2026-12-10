@@ -18,12 +18,12 @@
       <div class="pdf-toolbar-group">
         <button
           type="button"
-          class="pdf-tool"
+          class="pdf-tool pdf-tool--icon"
           :disabled="zoomPercent <= minZoom"
           aria-label="缩小"
           @click="setZoom((zoomPercent - 25) / 100)"
         >
-          －
+          <AppIcon name="zoom-out" />
         </button>
         <label class="pdf-zoom-control">
           <input
@@ -43,12 +43,12 @@
         </label>
         <button
           type="button"
-          class="pdf-tool"
+          class="pdf-tool pdf-tool--icon"
           :disabled="zoomPercent >= maxZoom"
           aria-label="放大"
           @click="setZoom((zoomPercent + 25) / 100)"
         >
-          ＋
+          <AppIcon name="zoom-in" />
         </button>
         <button type="button" class="pdf-tool" @click="resetView">适合宽度</button>
       </div>
@@ -171,6 +171,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { measureBusiness } from '@/lib/businessMetrics'
 import { sourceViewFit } from '@/lib/sourceRegion'
 
@@ -876,6 +877,16 @@ onBeforeUnmount(async () => {
     border-color var(--motion-fast) var(--ease-out);
 }
 
+.pdf-toolbar :deep(.pdf-tool--icon) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  padding-inline: var(--space-1);
+}
+.pdf-toolbar :deep(.pdf-tool--icon .app-icon) {
+  width: 1.15rem;
+  height: 1.15rem;
+}
 .pdf-toolbar :deep(.pdf-tool:hover:not(:disabled)),
 .pdf-display-options[open] > summary {
   border-color: var(--primary);
@@ -1047,6 +1058,9 @@ onBeforeUnmount(async () => {
 @media (max-width: 768px) {
   .pdf-toolbar :deep(.pdf-tool) {
     min-height: var(--control-height-touch);
+  }
+  .pdf-toolbar :deep(.pdf-tool--icon) {
+    min-width: var(--control-height-touch);
   }
 }
 

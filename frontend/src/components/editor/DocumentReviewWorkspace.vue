@@ -6,6 +6,10 @@
       'has-keyboard': keyboardAvailable && !suspended,
       'keyboard-open': keyboardOpen && !suspended,
       'pdf-collapsed': sourceCollapsed,
+      'positioning-source':
+        !sourceCollapsed &&
+        canCorrect &&
+        (repairMode || (candidates.length && !visibleSourceRegion)),
       'pdf-unavailable': !loading && !pdfLoading && !pdfUrl && !pdfError,
       'is-resizing': resizing,
       'source-toggle-inline': inlineSourceToggle
@@ -125,12 +129,12 @@
             <div class="editor-toolbar pdf-page-navigation" role="group" aria-label="PDF 页码导航">
               <button
                 ref="previousPage"
-                class="pdf-tool"
+                class="pdf-tool pdf-tool--icon"
                 :disabled="currentPdfPage <= allowedPdfPages[0]"
                 aria-label="上一页原文"
                 @click="navigatePdfPage(currentPdfPage - 1, 'previousPage')"
               >
-                ‹
+                <AppIcon name="chevron-left" />
               </button>
               <label class="pdf-page-control"
                 ><span class="sr-only">PDF 页码</span
@@ -147,12 +151,12 @@
               /></label>
               <button
                 ref="nextPage"
-                class="pdf-tool"
+                class="pdf-tool pdf-tool--icon"
                 :disabled="currentPdfPage >= allowedPdfPages[1]"
                 aria-label="下一页原文"
                 @click="navigatePdfPage(currentPdfPage + 1, 'nextPage')"
               >
-                ›
+                <AppIcon name="chevron-right" />
               </button>
             </div>
           </template>
@@ -183,8 +187,11 @@
           </template>
           <template #position-status>
             <div v-if="canCorrect && repairMode" class="source-position-controls">
-              <p role="status">{{ repairHint }}</p>
-              <div>
+              <p class="position-hint" role="status">
+                <AppIcon name="frame-edit" />
+                <span>{{ repairHint }}</span>
+              </p>
+              <div class="repair-actions" role="group" aria-label="修正定位框">
                 <button
                   v-if="repairMode !== 'draw'"
                   type="button"
@@ -199,7 +206,7 @@
                   class="btn btn-secondary btn-sm"
                   @click="repairMode = 'line'"
                 >
-                  补一行
+                  <AppIcon name="line-add" />补一行
                 </button>
                 <button
                   type="button"
@@ -216,6 +223,15 @@
             </div>
             <p v-else-if="positionNotice" class="source-finding-note text-sm" role="status">
               {{ positionNotice }}
+            </p>
+            <p
+              v-else-if="canCorrect && !visibleSourceRegion && candidates.length"
+              class="source-finding-note position-hint"
+            >
+              <AppIcon name="scan-lines" />
+              <span
+                ><strong>{{ candidates.length }} 个候选框</strong> · 点选原文中的框查看局部</span
+              >
             </p>
           </template>
           <template #page-overlay="{ rotation }">
@@ -666,7 +682,7 @@ function selectRect(rect) {
   const focusInSource = sourcePanel.value?.contains(document.activeElement)
   cancelRepair()
   preferLocalSource.value = true
-  positionNotice.value = '正在查看我的定位，可通过「定位反馈」提交给管理员。'
+  positionNotice.value = '已选定个人定位框，可通过「定位反馈」提交给管理员。'
   // The selected candidate or apply button leaves the DOM with the full page.
   if (focusInSource)
     nextTick(() => {
@@ -825,33 +841,80 @@ function applyPdfPageInput() {
 <style scoped>
 .source-finding-note {
   margin: 0;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
-
 .source-position-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
   max-height: 40%;
   overflow: auto;
-  padding: var(--space-1) var(--space-2);
-  background: var(--surface);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--primary);
+  border-bottom: 1px solid var(--primary-line);
+  background: var(--surface-raised);
 }
-.source-position-controls p {
+.position-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-xs);
 }
-.source-position-controls div {
+.position-hint .app-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.position-hint strong {
+  color: var(--primary);
+}
+.repair-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+.repair-actions .app-icon {
+  width: 1rem;
+  height: 1rem;
+}
 .source-view-options {
   display: inline-flex;
   max-width: 100%;
-  gap: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+.source-view-options .pdf-tool {
+  border: 0;
+  border-radius: var(--radius-key);
+  background: transparent;
 }
 .source-view-options .pdf-tool[aria-pressed='true'] {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-glow-soft);
+  background: var(--primary);
+  color: var(--on-fill);
+  font-weight: 700;
+}
+.source-view-options .pdf-tool[aria-pressed='true']:hover {
+  background: var(--primary-dark);
+}
+@media (max-width: 768px) {
+  .repair-actions .btn {
+    min-height: var(--control-height-touch);
+  }
+}
+@media (forced-colors: active) {
+  .source-view-options .pdf-tool[aria-pressed='true'] {
+    text-decoration: underline;
+  }
 }
 .editor-panel-body--pdf {
   position: relative;

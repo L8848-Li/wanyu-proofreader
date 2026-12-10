@@ -1,5 +1,13 @@
 <template>
-  <button v-if="!editing" type="button" class="pdf-tool" @click="open">定位反馈</button>
+  <button
+    v-if="!editing"
+    type="button"
+    class="pdf-tool position-trigger"
+    aria-haspopup="dialog"
+    @click="open"
+  >
+    <AppIcon name="annotation" />定位反馈
+  </button>
   <Teleport to="body">
     <dialog
       ref="dialog"
@@ -7,41 +15,45 @@
       aria-labelledby="source-position-title"
       :aria-modal="opened || undefined"
       :role="opened ? 'dialog' : undefined"
-      @close="opened = false"
-      @cancel="saving && $event.preventDefault()"
+      @cancel.prevent="!saving && close()"
       @keydown.stop
     >
       <form @submit.prevent="submit">
-        <h3 id="source-position-title">原文定位反馈</h3>
-        <p>第 {{ physicalPage }} 物理页 · 管理员核对后可更新共享定位。</p>
-        <label
-          >问题类型
-          <select v-model="kind" class="form-control" required>
-            <option disabled value="">请选择</option>
-            <option value="wrong_entry">框错条目</option>
-            <option value="incomplete">框不完整</option>
-            <option value="missing">完全漏框</option>
-            <option value="wrong_page">页码有误</option>
-          </select>
-        </label>
-        <label
-          >说明（选填）
-          <textarea v-model="note" class="form-control" rows="2" maxlength="1000"></textarea>
-        </label>
-        <label v-if="suggestion" class="position-attach">
-          <input v-model="attach" type="checkbox" /> 附上我的建议框
-        </label>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="edit">
-          {{ suggestion || currentRect ? '调整定位框' : '手画定位框' }}
-        </button>
-        <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+        <header class="position-header">
+          <div class="position-heading">
+            <h3 id="source-position-title">原文定位反馈</h3>
+            <span class="position-page">物理第 {{ physicalPage }} 页</span>
+          </div>
+          <p>管理员核对后可更新共享定位。</p>
+        </header>
+        <div class="position-fields">
+          <label>
+            问题类型
+            <select v-model="kind" class="form-control" required>
+              <option disabled value="">请选择</option>
+              <option value="wrong_entry">框错条目</option>
+              <option value="incomplete">框不完整</option>
+              <option value="missing">完全漏框</option>
+              <option value="wrong_page">页码有误</option>
+            </select>
+          </label>
+          <label>
+            <span>说明<span class="position-optional">（选填）</span></span>
+            <textarea v-model="note" class="form-control" rows="3" maxlength="1000"></textarea>
+          </label>
+          <div class="position-geometry">
+            <label v-if="suggestion" class="position-attach">
+              <input v-model="attach" type="checkbox" /> 附上我的建议框
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="edit">
+              <AppIcon name="frame-edit" />
+              {{ suggestion || currentRect ? '调整定位框' : '手画定位框' }}
+            </button>
+          </div>
+          <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+        </div>
         <div class="position-actions">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="saving"
-            @click="dialog.close()"
-          >
+          <button type="button" class="btn btn-secondary" :disabled="saving" @click="close">
             取消
           </button>
           <button type="submit" class="btn btn-primary" :disabled="saving">
@@ -55,6 +67,7 @@
 
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { sendSourceFeedback } from '@/services/pagesService'
 import { getPbMessage } from '@/utils/pbErrors'
 
@@ -92,9 +105,14 @@ function open() {
   opened.value = true
   dialog.value.showModal()
 }
+function close() {
+  // Release the editor's modal shortcut guard before the browser's queued close event.
+  opened.value = false
+  dialog.value.close()
+}
 function edit() {
   resumingRepair = true
-  dialog.value.close()
+  close()
   emit('edit')
 }
 async function submit() {
@@ -118,7 +136,7 @@ async function submit() {
       controller.signal
     )
     if (controller.signal.aborted) return
-    dialog.value.close()
+    close()
     kind.value = note.value = ''
     emit('sent')
   } catch (cause) {
@@ -133,39 +151,117 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 
 <style scoped>
+.position-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.position-trigger .app-icon,
+.position-geometry .app-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
 .position-dialog {
-  width: min(27rem, 92vw);
+  width: min(30rem, calc(100% - var(--space-6)));
   max-height: 90dvh;
   overflow: auto;
   margin: auto;
-  padding: var(--space-4);
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-panel);
   color: var(--ink);
   background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 .position-dialog::backdrop {
-  background: var(--pdf-mask);
+  background: var(--overlay);
 }
-.position-dialog form,
-.position-dialog label {
+.position-header,
+.position-fields,
+.position-actions {
+  padding: var(--space-4) var(--space-5);
+}
+.position-header {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+.position-heading,
+.position-geometry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  justify-content: space-between;
+}
+.position-heading h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+.position-header p,
+.position-optional {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.position-header p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+.position-page {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--primary-line);
+  border-radius: var(--radius-sm);
+  background: var(--primary-glow-soft);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.position-fields,
+.position-fields > label {
   display: grid;
   gap: var(--space-1);
 }
-.position-dialog form {
-  gap: var(--space-3);
+.position-fields {
+  gap: var(--space-4);
 }
-.position-dialog h3,
-.position-dialog p {
-  margin: 0;
+.position-fields > label {
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
-.position-dialog .position-attach,
+.position-fields textarea {
+  resize: vertical;
+}
+.position-attach,
 .position-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
+.position-attach {
+  min-height: var(--control-height-sm);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.position-attach input {
+  accent-color: var(--primary);
+}
 .position-actions {
   justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+@media (max-width: 640px) {
+  .position-header,
+  .position-fields,
+  .position-actions {
+    padding: var(--space-3) var(--space-4);
+  }
+  .position-actions .btn {
+    flex: 1;
+  }
+  .position-dialog .btn,
+  .position-attach {
+    min-height: var(--control-height-touch);
+  }
 }
 </style>

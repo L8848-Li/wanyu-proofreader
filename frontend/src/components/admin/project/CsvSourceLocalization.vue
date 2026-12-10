@@ -1,9 +1,14 @@
 <template>
-  <section class="mt-3" aria-label="扫描原文批量定位">
-    <h5>扫描原文批量定位</h5>
-    <p class="text-sm text-muted">
-      按本批 CSV 的物理页码对照《{{ file.original_filename || file.file }}》。请选择用于匹配的两列。
-    </p>
+  <section class="localization" aria-label="扫描原文批量定位">
+    <header class="localization-heading">
+      <AppIcon name="scan-lines" class="app-icon--section" />
+      <div>
+        <h5>扫描原文批量定位</h5>
+        <p class="text-sm text-muted">
+          按 CSV 的物理页码，在《{{ file.original_filename || file.file }}》中匹配词头与释义。
+        </p>
+      </div>
+    </header>
     <fieldset :disabled="busy || accessLost" class="source-fields">
       <AppField v-for="field in fields" :key="field.key" :label="field.label">
         <select v-if="columns.length" v-model="mapping[field.key]" class="form-control">
@@ -33,13 +38,21 @@
           class="form-control"
         />
       </AppField>
-      <label>
-        <input v-model="verified" type="checkbox" />
-        已抽查本批 PDF 的栏位、阅读顺序和跨行释义，允许完整且唯一的匹配默认显示局部
-      </label>
+      <div class="source-verification">
+        <label>
+          <input v-model="verified" type="checkbox" />
+          <span>已抽查本批 PDF 的栏位、阅读顺序和跨行释义，允许完整且唯一的匹配默认显示局部</span>
+        </label>
+        <p class="text-sm text-muted">未勾选时，校对员可在整页上核对候选框。</p>
+      </div>
     </fieldset>
-    <p class="text-sm text-muted">未勾选时，校对员可在整页上核对候选框。</p>
-    <AppButton class="mt-2" :disabled="!canStart || busy" @click="start">
+    <AppButton
+      variant="primary"
+      :disabled="!canStart"
+      :loading="busy"
+      loading-label="正在定位"
+      @click="start"
+    >
       {{
         scope === 'page'
           ? '只定位这一页'
@@ -48,13 +61,29 @@
             : '确认 PDF 与页码，批量定位'
       }}
     </AppButton>
-    <p v-if="busy || totals.pages" class="text-sm mt-2" role="status">
-      {{ busy ? '正在定位' : complete ? '定位完成' : '定位已暂停' }}，已处理
-      {{ totals.pages }} 页、{{ totals.entries }} 条。 默认局部
-      {{ totals.localized }} 条，整页有候选 {{ totals.candidates }} 条，无可靠框
-      {{ totals.fallback }} 条。
-    </p>
-    <p v-if="accessLost || error" class="alert alert-error mt-2" role="alert">
+    <div v-if="busy || totals.pages" class="localization-result" role="status">
+      <p>
+        <strong>{{ busy ? '正在定位' : complete ? '定位完成' : '定位已暂停' }}</strong>
+        <span class="text-sm text-muted"
+          >已处理 {{ totals.pages }} 页、{{ totals.entries }} 条</span
+        >
+      </p>
+      <dl class="result-counts">
+        <div>
+          <dt>默认局部</dt>
+          <dd>{{ totals.localized }} 条</dd>
+        </div>
+        <div>
+          <dt>整页有候选</dt>
+          <dd>{{ totals.candidates }} 条</dd>
+        </div>
+        <div>
+          <dt>无可靠框</dt>
+          <dd>{{ totals.fallback }} 条</dd>
+        </div>
+      </dl>
+    </div>
+    <p v-if="accessLost || error" class="alert alert-error" role="alert">
       {{ accessLost ? '已失去项目管理权限。' : error }}
     </p>
   </section>
@@ -63,6 +92,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import AppButton from '@/components/AppButton.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import AppField from '@/components/AppField.vue'
 import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
 import { locateCsvPage } from '@/services/sourceLocalizationService'
@@ -158,10 +188,88 @@ defineExpose({ busy })
 </script>
 
 <style scoped>
+.localization {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin-block-start: var(--space-4);
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.localization-heading {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.localization-heading h5 {
+  margin-block-end: var(--space-1);
+  font: 650 var(--text-entry) / 1.4 var(--font-display);
+  color: var(--ink);
+}
 .source-fields {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  min-inline-size: 0;
   border: 0;
-  padding: var(--space-2) 0;
+}
+.source-fields > .form-group {
+  min-width: 0;
+  margin: 0;
+}
+.source-verification {
+  grid-column: 1 / -1;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--paper-quiet);
+}
+.source-verification label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.source-verification input {
+  flex: none;
+  width: 1em;
+  accent-color: var(--primary);
+}
+.source-verification p {
+  margin-inline-start: calc(1em + var(--space-2));
+  margin-block-start: var(--space-1);
+}
+.localization > .app-button {
+  justify-self: start;
+}
+.localization-result {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+.localization-result p,
+.result-counts {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.result-counts {
+  gap: var(--space-2) var(--space-5);
+  margin-block-start: var(--space-2);
+}
+.result-counts dt {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+.result-counts dd {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.localization .alert {
+  margin: 0;
 }
 </style>

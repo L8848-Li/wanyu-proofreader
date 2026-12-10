@@ -8,8 +8,8 @@
         :aria-pressed="method === item.key"
         @click="$emit('select', item.key)"
       >
-        <strong>{{ item.label }}</strong
-        ><span>{{ item.description }}</span>
+        <strong><AppIcon :name="item.icon" />{{ item.label }}</strong>
+        <span>{{ item.description }}</span>
       </button>
     </div>
     <RouterLink
@@ -24,17 +24,34 @@
 </template>
 <script setup>
 import { RouterLink } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 defineProps({
   projectId: { type: String, default: '' },
   method: { type: String, default: 'pdf' }
 })
 defineEmits(['select'])
 const importMethods = [
-  { key: 'pdf', label: '来源 PDF', description: '上传原始材料，供校对时逐页对照。' },
-  { key: 'csv', label: '导入结构化文本', description: '预检 CSV、确认列与页码，再导入任务。' },
-  { key: 'ocr', label: '从 PDF 提取文字', description: '读取受支持的单栏文字层；扫描页暂不支持。' },
+  {
+    key: 'pdf',
+    icon: 'source',
+    label: '来源 PDF',
+    description: '上传原始材料，供校对时逐页对照。'
+  },
+  {
+    key: 'csv',
+    icon: 'table',
+    label: '导入结构化文本',
+    description: '预检 CSV、确认列与页码，再导入任务。'
+  },
+  {
+    key: 'ocr',
+    icon: 'text-extract',
+    label: '从 PDF 提取文字',
+    description: '读取受支持的单栏文字层；扫描页暂不支持。'
+  },
   {
     key: 'bundle',
+    icon: 'archive-box',
     label: '资料包（Review Bundle）',
     description: '校验跨产品资料包，保留来源、标识与批次。'
   }

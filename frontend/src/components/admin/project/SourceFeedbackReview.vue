@@ -1,40 +1,78 @@
 <template>
-  <section class="card project-section" aria-labelledby="source-feedback-heading">
-    <h3 id="source-feedback-heading">原文定位反馈</h3>
-    <p v-if="accessLost" role="alert">已失去项目管理权限。</p>
+  <section class="card project-section feedback-review" aria-labelledby="source-feedback-heading">
+    <header class="feedback-heading">
+      <h3 id="source-feedback-heading">
+        <AppIcon name="annotation" class="app-icon--section" />原文定位反馈
+      </h3>
+      <AppButton v-if="!accessLost" size="sm" variant="ghost" :disabled="busy" @click="load(0)">
+        <AppIcon name="refresh" />刷新待核对反馈
+      </AppButton>
+    </header>
+    <p v-if="accessLost" class="alert alert-error" role="alert">已失去项目管理权限。</p>
     <template v-else>
-      <AppButton size="sm" :disabled="busy" @click="load(0)">刷新待核对反馈</AppButton>
-      <p v-if="message" role="status">{{ message }}</p>
+      <p v-if="message" class="alert alert-success" role="status">{{ message }}</p>
       <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
-      <p v-if="busy && !items.length" role="status">正在读取反馈…</p>
-      <p v-else-if="!items.length && !error" class="text-muted">暂无待核对反馈。</p>
-      <ul v-else class="feedback-list">
-        <li v-for="item in items" :key="item.id">
-          <strong>{{ kinds[item.kind] || item.kind }}</strong>
-          · 条目 {{ item.pageNumber || item.entryId }} · PDF 物理第 {{ item.physicalPage }} 页
-          <p v-if="item.entryLabel" class="text-sm">{{ item.entryLabel }}</p>
-          <p v-if="item.note" class="text-sm">{{ item.note }}</p>
-          <AppButton v-if="selected?.id !== item.id" size="sm" :disabled="busy" @click="open(item)">
-            核对原文
-          </AppButton>
-          <template v-else>
-            <AppButton size="sm" :disabled="busy" @click="close">收起原文</AppButton>
-            <p v-if="loadingPreview" role="status">正在读取反馈所用的 PDF…</p>
-            <p v-if="previewError" role="alert">
-              {{ previewError }}
-              <AppButton size="sm" @click="open(item)">重新读取原文</AppButton>
-            </p>
-            <template v-if="url">
-              <p class="text-sm">{{ fileName }} · PDF 物理第 {{ item.physicalPage }} 页</p>
-              <div class="feedback-actions" aria-label="核对位置">
-                <AppButton
-                  v-for="option in views"
-                  :key="option.key"
-                  size="sm"
-                  :aria-pressed="view === option.key"
-                  @click="view = option.key"
-                  >{{ option.label }}</AppButton
+      <AppStatusPanel v-if="busy && !items.length" state="pending" message="正在读取反馈…" />
+      <AppStatusPanel
+        v-else-if="!items.length && !error"
+        state="empty"
+        reason="none"
+        message="暂无待核对反馈。"
+      />
+      <ul v-else-if="items.length" class="feedback-list">
+        <li v-for="item in items" :key="item.id" :class="{ 'is-open': selected?.id === item.id }">
+          <div class="feedback-row">
+            <div class="feedback-summary">
+              <div class="feedback-meta">
+                <strong class="feedback-kind">{{ kinds[item.kind] || item.kind }}</strong>
+                <span
+                  >条目 {{ item.pageNumber || item.entryId }} · PDF 物理第
+                  {{ item.physicalPage }} 页</span
                 >
+              </div>
+              <p v-if="item.entryLabel" class="feedback-entry">{{ item.entryLabel }}</p>
+              <p v-if="item.note" class="feedback-note">{{ item.note }}</p>
+            </div>
+            <AppButton
+              size="sm"
+              :disabled="busy"
+              :aria-expanded="selected?.id === item.id"
+              @click="selected?.id === item.id ? close() : open(item)"
+            >
+              {{ selected?.id === item.id ? '收起原文' : '核对原文' }}
+              <AppIcon :name="selected?.id === item.id ? 'chevron-up' : 'chevron'" />
+            </AppButton>
+          </div>
+          <div v-if="selected?.id === item.id" class="feedback-detail">
+            <AppStatusPanel
+              v-if="loadingPreview"
+              state="pending"
+              message="正在读取反馈所用的 PDF…"
+            />
+            <AppStatusPanel
+              v-if="previewError"
+              state="error"
+              :message="previewError"
+              retry-label="重新读取原文"
+              @retry="open(item)"
+            />
+            <div v-if="url" class="feedback-preview">
+              <div class="feedback-tools">
+                <p class="feedback-file">
+                  <AppIcon name="draft" />
+                  <span>{{ fileName }} · PDF 物理第 {{ item.physicalPage }} 页</span>
+                </p>
+                <div class="feedback-views" role="group" aria-label="核对位置">
+                  <AppButton
+                    v-for="option in views"
+                    :key="option.key"
+                    size="sm"
+                    :variant="view === option.key ? 'primary' : 'ghost'"
+                    :aria-pressed="view === option.key"
+                    @click="view = option.key"
+                    >{{ option.label }}</AppButton
+                  >
+                </div>
               </div>
               <div class="feedback-viewer">
                 <PdfSinglePageViewer
@@ -50,23 +88,26 @@
                   @show-full-page="view = 'full'"
                 />
               </div>
-            </template>
-            <p v-if="item.suggestedRect && url && !canAccept" class="text-sm">
-              请查看建议框，核对后可采纳。
-            </p>
-            <div class="feedback-actions mt-2">
-              <AppButton
-                v-if="item.suggestedRect"
-                variant="primary"
-                :disabled="busy || !canAccept"
-                @click="decide('accept')"
-                >采纳建议框</AppButton
-              >
-              <AppButton :disabled="busy" @click="decide('dismiss')"
-                >已核对，保留共享定位</AppButton
-              >
             </div>
-          </template>
+            <div class="feedback-decision">
+              <p v-if="item.suggestedRect && url && !canAccept" class="text-sm text-muted">
+                请查看建议框，核对后可采纳。
+              </p>
+              <div class="feedback-actions">
+                <AppButton
+                  v-if="item.suggestedRect"
+                  variant="primary"
+                  :disabled="busy || !canAccept"
+                  @click="decide('accept')"
+                >
+                  <AppIcon name="frame-check" />采纳建议框
+                </AppButton>
+                <AppButton :disabled="busy" @click="decide('dismiss')"
+                  >已核对，保留共享定位</AppButton
+                >
+              </div>
+            </div>
+          </div>
         </li>
       </ul>
       <div v-if="offset || hasMore" class="feedback-actions">
@@ -84,6 +125,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/components/AppButton.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import AppStatusPanel from '@/components/AppStatusPanel.vue'
 import PdfSinglePageViewer from '@/components/editor/PdfSinglePageViewer.vue'
 import { useProtectedPageScope } from '@/composables/useProtectedPageScope'
 import { fetchProjectPdfPreview, getProjectFile } from '@/services/projectFilesService'
@@ -236,22 +279,126 @@ onBeforeUnmount(clearPreview)
 </script>
 
 <style scoped>
-.feedback-list {
-  list-style: none;
-  padding: 0;
+.feedback-review,
+.feedback-list,
+.feedback-detail {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
 }
-.feedback-list li {
-  border-top: 1px solid var(--line);
-  padding-block: var(--space-3);
-  overflow-wrap: anywhere;
-}
-.feedback-actions {
+.feedback-heading,
+.feedback-row,
+.feedback-tools,
+.feedback-meta,
+.feedback-actions,
+.feedback-views {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+.feedback-heading,
+.feedback-row,
+.feedback-tools {
+  justify-content: space-between;
+}
+.feedback-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink);
+  font: 650 var(--text-entry) / 1.5 var(--font-display);
+}
+.feedback-review .alert {
+  margin: 0;
+}
+.feedback-list {
+  list-style: none;
+}
+.feedback-list > li {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.feedback-list > .is-open {
+  border-color: var(--primary-line);
+  box-shadow: var(--shadow-sheet);
+}
+.feedback-row {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.feedback-summary {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.feedback-meta,
+.feedback-file {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+.feedback-kind {
+  padding: var(--space-1) var(--space-2);
+  background: var(--warn-bg);
+  border-radius: var(--radius-sm);
+  color: var(--warn-ink);
+  font-size: var(--text-xs);
+}
+.feedback-entry {
+  margin-block-start: var(--space-2);
+  font: 650 var(--text-entry) / 1.5 var(--font-display);
+}
+.feedback-note {
+  margin-block-start: var(--space-1);
+  color: var(--ink-muted);
+  white-space: pre-line;
+}
+.feedback-detail {
+  padding: var(--space-3);
+  border-block-start: 1px solid var(--line-faint);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--paper-quiet);
+}
+.feedback-preview {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.feedback-tools {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.feedback-file {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+.feedback-file .app-icon {
+  flex: none;
+  color: var(--primary);
+}
+.feedback-views {
+  gap: var(--space-1);
+}
+.feedback-views [aria-pressed='true'] {
+  font-weight: 700;
 }
 .feedback-viewer {
   height: min(60vh, 38rem);
-  margin-top: var(--space-2);
+}
+.feedback-decision p {
+  margin-block-end: var(--space-2);
+}
+@media (max-width: 640px) {
+  .feedback-detail {
+    padding: var(--space-2);
+  }
+  .feedback-actions > .app-button {
+    flex: 1 1 auto;
+  }
 }
 </style>
