@@ -53,6 +53,6 @@ export function animateRouteEntry(landmark, kind) {
   target.animate([{ opacity: kind === 'panel' ? 0.78 : 0.55 }, { opacity: 1 }], timing)
   if (kind === 'page')
     target
-      .querySelector('h1:not(.sr-only)')
+      .querySelector('h1:not(.sr-only):not(:has(.motion-title))')
       ?.animate([{ translate: '0 6px' }, { translate: 'none' }], timing)
 }

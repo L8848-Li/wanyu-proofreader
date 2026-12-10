@@ -23,21 +23,36 @@
         :to="taskViewRoute('active')"
         :class="{ 'is-active': taskView === 'active' }"
         :aria-current="taskView === 'active' ? 'page' : undefined"
-        >进行中</RouterLink
-      >
+        >进行中<span
+          v-if="taskView === 'active'"
+          v-shared-element="'ink-tasks'"
+          class="section-tabs__ink"
+          aria-hidden="true"
+        ></span
+      ></RouterLink>
       <RouterLink
         :to="taskViewRoute('available')"
         :class="{ 'is-active': taskView === 'available' }"
         :aria-current="taskView === 'available' ? 'page' : undefined"
-        >待领取</RouterLink
-      >
+        >待领取<span
+          v-if="taskView === 'available'"
+          v-shared-element="'ink-tasks'"
+          class="section-tabs__ink"
+          aria-hidden="true"
+        ></span
+      ></RouterLink>
       <RouterLink to="/tasks/problems">问题与草稿</RouterLink>
       <RouterLink
         :to="taskViewRoute('reviewed')"
         :class="{ 'is-active': taskView === 'reviewed' }"
         :aria-current="taskView === 'reviewed' ? 'page' : undefined"
-        >已提交</RouterLink
-      >
+        >已提交<span
+          v-if="taskView === 'reviewed'"
+          v-shared-element="'ink-tasks'"
+          class="section-tabs__ink"
+          aria-hidden="true"
+        ></span
+      ></RouterLink>
     </nav>
     <p v-if="selectedProject" class="task-project-filter">
       下方任务列表仅显示所选项目；概况统计包含全部参与项目。<RouterLink
@@ -339,6 +354,7 @@
 </template>
 
 <script setup>
+import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectKeyboardPreview from '@/components/editor/ProjectKeyboardPreview.vue'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'

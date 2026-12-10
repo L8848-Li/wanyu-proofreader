@@ -92,6 +92,89 @@ async function checkProjectPdfFullscreen(page) {
   await page.waitForURL('**/workspace')
   assert.equal(await frame.locator('.trail-gold').evaluate((el) => el.getAnimations().length), 1)
   console.log('PASS: project PDF fullscreen preserves one static frame on entry and exit')
+  await checkSharedNavigation(page)
+}
+
+async function checkSharedNavigation(page) {
+  const sample = {
+    id: 'project1',
+    name: '闽语田野手记',
+    description: '合成练习材料',
+    capabilities: { isMember: true, canManage: true }
+  }
+  await page.route('**/api/fangji/projects?scope=*', (route) => route.fulfill({ json: [sample] }))
+  await page.route('**/api/fangji/projects/project1', (route) => route.fulfill({ json: sample }))
+  await page.addInitScript(() => {
+    window.travels = []
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args)
+      if (animation.id === 'shared-travel')
+        window.travels.push({
+          text: this.textContent.trim(),
+          duration: animation.effect.getTiming().duration,
+          start: animation.effect.getKeyframes()[0].transform
+        })
+      return animation
+    }
+  })
+  await page.goto(process.env.REVIEW_BASE_URL + '/projects?view=mine')
+  const manage = page.getByRole('link', { name: '管理项目', exact: true })
+  await manage.waitFor()
+  await manage.click()
+  await page.getByRole('heading', { name: sample.name }).waitFor()
+  await page.waitForFunction((name) => window.travels.some((t) => t.text === name), sample.name)
+  await page.goBack()
+  await manage.waitFor()
+  await page.waitForFunction(
+    (name) => window.travels.filter((t) => t.text === name).length === 2,
+    sample.name
+  )
+  const tab = page.getByRole('navigation', { name: '项目视图' })
+  await tab.getByRole('link', { name: '可加入', exact: true }).click()
+  await page.waitForFunction(() => window.travels.some((t) => !t.text && t.duration === 360))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await tab.getByRole('link', { name: '我的项目' }).click()
+  await manage.click()
+  await page.getByRole('heading', { name: sample.name }).waitFor()
+  assert.equal(await page.evaluate(() => window.travels.length), 3)
+  assert.equal(await page.locator('body > [inert].motion-title').count(), 0)
+  await page.goBack()
+  await manage.waitFor()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // A second navigation must discard the old geometry, even if the first
+  // destination is still waiting for its own project response.
+  let release
+  const blocked = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/fangji/projects/project1', async (route) => {
+    await blocked
+    await route.fulfill({ json: sample })
+  })
+  const requested = page.waitForRequest('**/api/fangji/projects/project1')
+  await manage.click()
+  await requested
+  await page.goBack()
+  release()
+  await manage.waitFor()
+  const count = await page.evaluate(() => window.travels.length)
+  assert.equal(count, 3, 'interrupted project request has no shared title')
+
+  await page.route('**/api/fangji/projects/project1', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 950))
+    await route.fulfill({ json: sample })
+  })
+  await manage.click()
+  await page.getByRole('heading', { name: sample.name }).waitFor()
+  assert.equal(
+    await page.evaluate(() => window.travels.length),
+    count,
+    'a slow heading appears in place'
+  )
+  console.log(
+    'PASS: project titles travel in both directions, directory tabs share their underline, reduced motion is immediate'
+  )
 }
 
 async function main() {

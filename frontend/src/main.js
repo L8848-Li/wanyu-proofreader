@@ -9,6 +9,7 @@ import { animateRouteEntry, routeMotionKind } from '@/lib/routeMotion'
 import { focusMainLandmark } from '@/lib/mainLandmark'
 import { startTelemetry } from '@/services/telemetryService'
 import { createApplicationStartup, renderStartupState } from '@/lib/applicationStartup'
+import { captureSharedRoute } from '@/lib/sharedMotion'
 import './style.css'
 import './workbench.css'
 import './styles/ui-components.css'
@@ -18,6 +19,7 @@ router.afterEach(async (to, from, failure) => {
   document.title = documentTitleFor(to.name)
   const moveFocus = shouldFocusMainLandmark(to, from)
   const motion = routeMotionKind(to, from)
+  captureSharedRoute(to, from, motion)
   if (!moveFocus && !motion) return
   await nextTick()
   if (router.currentRoute.value !== to) return

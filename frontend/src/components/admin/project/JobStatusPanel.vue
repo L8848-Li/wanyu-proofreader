@@ -5,7 +5,25 @@
     :aria-busy="observation.refreshing"
   >
     <div class="job-status-heading">
-      <strong>{{ title }}</strong>
+      <strong
+        ><span
+          v-if="
+            observation.state === 'loading' ||
+            (observation.snapshot?.status === 'queued' && observation.state === 'live')
+          "
+          class="waiting-dots"
+          aria-hidden="true"
+          ><i></i><i></i><i></i></span
+        ><span
+          v-else-if="
+            observation.state === 'live' &&
+            ['inspecting', 'processing'].includes(observation.snapshot?.status)
+          "
+          class="job-live-dot"
+          aria-hidden="true"
+        ></span
+        >{{ title }}</strong
+      >
       <AppButton
         v-if="canRetry"
         variant="secondary"

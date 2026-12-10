@@ -85,7 +85,11 @@
                 ? roleLabel(project.capabilities.projectRole)
                 : accessLabel(project)
             }}</span>
-            <h2>{{ project.name }}</h2>
+            <h2>
+              <span v-shared-element="'project-' + project.id" class="motion-title">{{
+                project.name
+              }}</span>
+            </h2>
             <ProjectPurposeBadge :purpose="project.purpose" />
           </div>
         </header>
@@ -142,6 +146,7 @@
   </main>
 </template>
 <script setup>
+import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'

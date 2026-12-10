@@ -272,7 +272,7 @@ onMounted(() => {
 
 /* The dark champion banner keeps its inks in both page themes. */
 [data-podium='1'] {
-  --rank-ground: var(--podium-green);
+  --rank-ground: var(--podium-ink);
   --rank-wash: #1f5648;
   --rank-metal: var(--podium-gold);
   --rank-type: #fff6dc;

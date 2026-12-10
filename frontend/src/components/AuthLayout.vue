@@ -1,7 +1,12 @@
 <template>
   <main class="auth-container">
     <div class="auth-card">
-      <div class="auth-identity">
+      <div ref="cover" class="auth-identity" @pointermove="tilt" @pointerleave="rest">
+        <picture class="auth-art" aria-hidden="true">
+          <source media="(max-width: 700px)" srcset="@/assets/river-bridge-banner.webp" />
+          <img src="@/assets/river-bridge-print.webp" alt="" width="960" height="1200" />
+        </picture>
+        <div class="auth-motes" aria-hidden="true"><i v-for="n in 5" :key="n"></i></div>
         <div class="auth-wordmark">
           <img src="/favicon.svg" alt="" width="40" height="40" />
           <div>
@@ -20,6 +25,33 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, ref } from 'vue'
+
+const cover = ref(null)
+let frame = 0
+function rest() {
+  cancelAnimationFrame(frame)
+  cover.value?.style.removeProperty('--folio-x')
+  cover.value?.style.removeProperty('--folio-y')
+}
+function tilt({ clientX, clientY, pointerType }) {
+  if (
+    pointerType !== 'mouse' ||
+    !matchMedia('(min-width: 701px) and (hover: hover) and (prefers-reduced-motion: no-preference)')
+      .matches
+  )
+    return
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => {
+    const el = cover.value
+    if (!el) return
+    const box = el.getBoundingClientRect()
+    el.style.setProperty('--folio-x', String((clientX - box.left) / box.width - 0.5))
+    el.style.setProperty('--folio-y', String((clientY - box.top) / box.height - 0.5))
+  })
+}
+onBeforeUnmount(rest)
+
 defineProps({
   title: { type: String, required: true },
   titleId: { type: String, default: 'auth-title' },
@@ -48,14 +80,106 @@ defineProps({
   backdrop-filter: var(--glass-filter);
 }
 .auth-identity {
+  --folio-x: 0;
+  --folio-y: 0;
   position: relative;
   min-height: 520px;
   padding: clamp(1.5rem, 3vw, 2.75rem);
   border-radius: var(--radius-card);
-  background:
-    var(--glass-reeds) right / 13% 100% no-repeat,
-    var(--folio-shade),
-    var(--canvas-jade) var(--folio-art) center / cover no-repeat;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--canvas-indigo);
+}
+.auth-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.auth-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.auth-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cover-shade);
+}
+.auth-identity .auth-wordmark {
+  position: relative;
+}
+
+.auth-motes {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  inset: 22% 8% 6%;
+}
+.auth-motes i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-circle);
+  background: var(--podium-gold);
+  box-shadow: 0 0 5px var(--accent-glow);
+  left: 21%;
+  top: 44%;
+  animation: folio-dust 3.4s ease-in-out both;
+}
+.auth-motes i:nth-child(2) {
+  left: 62%;
+  top: 70%;
+  animation-delay: 180ms;
+}
+.auth-motes i:nth-child(3) {
+  left: 74%;
+  top: 26%;
+  animation-delay: 320ms;
+}
+.auth-motes i:nth-child(4) {
+  left: 36%;
+  top: 82%;
+  animation-delay: 90ms;
+}
+.auth-motes i:nth-child(5) {
+  left: 83%;
+  top: 52%;
+  animation-delay: 450ms;
+}
+@keyframes folio-dust {
+  0% {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  32% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: 5px -12px;
+  }
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  .auth-motes {
+    display: block;
+  }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .auth-art {
+    inset: -3%;
+    transform: perspective(800px) rotateX(calc(var(--folio-y, 0) * -2deg))
+      rotateY(calc(var(--folio-x, 0) * 3deg))
+      translate(calc(var(--folio-x, 0) * -10px), calc(var(--folio-y, 0) * -8px));
+    transition: transform var(--motion-slow) var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-art {
+    transform: none;
+    transition: none;
+  }
 }
 /* A notched cloth bookmark hangs from the illustrated cover. */
 .auth-identity::after {
@@ -127,27 +251,24 @@ defineProps({
     align-items: center;
     min-height: 108px;
     padding: var(--space-5);
-    background-image:
-      var(--glass-reeds), linear-gradient(90deg, var(--canvas-jade) 28%, transparent 90%),
-      var(--folio-shade), var(--folio-art);
-    background-size:
-      13% 100%,
-      cover,
-      cover,
-      cover;
-    background-position:
-      right,
-      center,
-      center,
-      center 56%;
+  }
+  .auth-art::after {
+    background:
+      linear-gradient(
+        90deg,
+        var(--surface-raised) 4rem,
+        color-mix(in srgb, var(--surface-raised) 93%, transparent) 12.5rem,
+        transparent min(95%, 17.5rem)
+      ),
+      var(--cover-shade);
   }
   .auth-content {
     padding: var(--space-5) clamp(0.75rem, 4vw, 1.75rem);
   }
 }
 @media (forced-colors: active) {
-  .auth-identity {
-    background-image: none;
+  .auth-art {
+    display: none;
   }
 }
 </style>

@@ -85,6 +85,15 @@
             >
               {{ auth.isLoggedIn ? '浏览可加入的项目' : '登录并浏览可加入的项目' }}
             </RouterLink>
+            <AppButton
+              v-if="completed === practiceLessons.length"
+              variant="ghost"
+              class="practice-like"
+              :aria-pressed="liked"
+              @click="liked = !liked"
+            >
+              <AppIcon name="heart" />给自己点个赞
+            </AppButton>
           </div>
           <div class="proofread-fields">
             <ProofreadFieldCard
@@ -196,12 +205,16 @@ const resetOpen = ref(false)
 const saveFailed = ref(false)
 const taskHeading = ref(null)
 const resultPanel = ref(null)
+const liked = ref(false)
 const feedbackPanel = ref(null)
 const lesson = computed(() => practiceLessons[state.value.index])
 const row = computed(() => state.value.rows[state.value.index])
 const submitted = computed(() => state.value.submitted[state.value.index])
 const claimed = computed(() => state.value.claimed[state.value.index])
 const completed = computed(() => state.value.submitted.filter(Boolean).length)
+watch([identity, completed], () => {
+  liked.value = false
+})
 const nextIndex = computed(() => {
   const later = state.value.submitted.findIndex((done, i) => !done && i > state.value.index)
   return later >= 0 ? later : state.value.submitted.indexOf(false)

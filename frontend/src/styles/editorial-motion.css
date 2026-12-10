@@ -1,0 +1,236 @@
+/* The reading surface stays still; motion belongs to the control or state that changed. */
+input.motion-switch {
+  appearance: none;
+  display: inline-grid;
+  align-items: center;
+  flex: none;
+  width: 2.45rem;
+  height: 1.45rem;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--gray-200);
+  vertical-align: middle;
+  cursor: pointer;
+}
+input.motion-switch::before {
+  content: '';
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-circle);
+  background: var(--gray-600);
+}
+input.motion-switch:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+input.motion-switch:checked::before {
+  translate: 1rem 0;
+  background: var(--on-fill);
+}
+input.motion-switch:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+input.motion-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  input.motion-switch {
+    appearance: auto;
+    width: auto;
+    height: auto;
+  }
+  input.motion-switch::before {
+    content: none;
+  }
+}
+
+.modal-backdrop.modal-backdrop--drawer {
+  z-index: calc(var(--z-page-frame) + 1);
+  padding: 0;
+  place-items: stretch start;
+}
+.modal-backdrop--drawer .confirmation-dialog {
+  align-content: start;
+  width: min(20rem, 88vw);
+  max-height: 100dvh;
+  padding: var(--space-4);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  --modal-offset: -100% 0;
+  --modal-scale: 1;
+}
+.modal-backdrop--drawer .app-navigation {
+  padding: var(--space-2);
+}
+@media (max-width: 640px) {
+  .modal-backdrop:not(.modal-backdrop--drawer) {
+    z-index: calc(var(--z-page-frame) + 1);
+    padding: 0;
+    place-items: end stretch;
+  }
+  .modal-backdrop:not(.modal-backdrop--drawer) .confirmation-dialog {
+    width: 100%;
+    max-height: calc(100dvh - var(--space-4));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
+    --modal-offset: 0 100%;
+    --modal-scale: 1;
+  }
+}
+
+.waiting-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+.waiting-dots i,
+.job-live-dot {
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  border-radius: var(--radius-circle);
+  background: var(--primary);
+}
+.job-live-dot {
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+.practice-like[aria-pressed='true'] {
+  color: var(--accent);
+}
+.practice-like[aria-pressed='true'] .app-icon {
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  input.motion-switch {
+    transition: background-color var(--motion-normal) var(--ease-out);
+  }
+  input.motion-switch::before {
+    transition:
+      translate var(--motion-normal) var(--ease-travel),
+      background-color var(--motion-fast);
+  }
+  .form-control:focus-visible {
+    animation: focus-settle var(--motion-normal) var(--ease-out);
+  }
+  .practice-like[aria-pressed='true'] .app-icon {
+    animation: heart-pop 380ms var(--ease-spring);
+  }
+  .modal-enter-active {
+    transition: opacity var(--motion-slow) var(--ease-out);
+  }
+  .modal-leave-active {
+    pointer-events: none;
+    transition: opacity var(--motion-normal) var(--ease-in);
+  }
+  .modal-enter-active .confirmation-dialog {
+    transition:
+      translate var(--motion-slow) var(--ease-travel),
+      scale var(--motion-slow) var(--ease-out);
+  }
+  .modal-leave-active .confirmation-dialog {
+    transition:
+      translate var(--motion-normal) var(--ease-in),
+      scale var(--motion-normal) var(--ease-in);
+  }
+  .modal-enter-from,
+  .modal-leave-to {
+    opacity: 0;
+  }
+  .modal-enter-from .confirmation-dialog,
+  .modal-leave-to .confirmation-dialog {
+    translate: var(--modal-offset, 0 10px);
+    scale: var(--modal-scale, 0.975);
+  }
+  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(-n + 6) {
+    animation: sheet-arrive var(--motion-slow) var(--ease-out) backwards;
+    animation-delay: var(--arrival-delay, 0ms);
+  }
+  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(2) {
+    --arrival-delay: 32ms;
+  }
+  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(3) {
+    --arrival-delay: 64ms;
+  }
+  :is(.project-card-grid, .project-import-methods, .workbench-projects) > :nth-child(n + 4) {
+    --arrival-delay: 96ms;
+  }
+
+  .alert-success[role='status'],
+  .project-joined-banner,
+  .practice-result {
+    animation: success-arrive var(--motion-slow) var(--ease-out);
+  }
+  .waiting-dots i {
+    animation: waiting-beat 1.1s ease-in-out infinite;
+  }
+  .waiting-dots i:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .waiting-dots i:nth-child(3) {
+    animation-delay: 240ms;
+  }
+  .job-live-dot {
+    animation: job-pulse 1.7s ease-out infinite;
+  }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .app-button:enabled:active {
+    scale: 0.985;
+  }
+}
+@keyframes focus-settle {
+  from {
+    outline-offset: 5px;
+  }
+  to {
+    outline-offset: 2px;
+  }
+}
+@keyframes sheet-arrive {
+  from {
+    opacity: 0.5;
+    translate: 0 6px;
+  }
+}
+@keyframes heart-pop {
+  0% {
+    scale: 0.8;
+  }
+  50% {
+    scale: 1.22;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes success-arrive {
+  from {
+    opacity: 0.65;
+    translate: 0 3px;
+  }
+}
+@keyframes waiting-beat {
+  0%,
+  70%,
+  100% {
+    opacity: 0.45;
+  }
+  35% {
+    opacity: 1;
+    translate: 0 -2px;
+  }
+}
+@keyframes job-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--primary-line);
+  }
+  85%,
+  100% {
+    box-shadow: 0 0 0 0.4rem transparent;
+  }
+}

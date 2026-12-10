@@ -1,5 +1,6 @@
 @import './rare-fonts.css';
 @import './phonetic-fonts.css';
+@import './styles/editorial-motion.css';
 
 *,
 *::before,
@@ -11,55 +12,54 @@
 
 :root {
   color-scheme: light;
-  --primary: #205c51;
-  --primary-dark: #14463c;
-  --primary-light: #dcece2;
-  --secondary: #618578;
+  --primary: #444a92;
+  --primary-dark: #303675;
+  --primary-light: #e6e8fa;
+  --secondary: #75799b;
   --danger: #a33841;
   --warn: #865819;
   --success: #426b46;
-  --podium-green: #103a32;
-  --podium-gold: #f5d694;
-  --paper: #f2f1e9;
-  --paper-deep: #e3e7da;
-  --ink: #20352e;
-  --accent: #994427;
-  --gray-50: #f8f8f2;
-  --gray-100: #eef0e8;
-  --gray-200: #dde2d8;
-  --gray-300: #c9d2c7;
+  --podium-ink: #272944;
+  --podium-gold: #f6d69f;
+  --paper: #f5f2ec;
+  --paper-deep: #e5e3e9;
+  --ink: #26263b;
+  --accent: #99512d;
+  --gray-50: #faf9f7;
+  --gray-100: #f0eff3;
+  --gray-200: #e1e0e8;
+  --gray-300: #cccbd7;
   --gray-400: var(--gray-500);
-  --gray-500: #505f56;
-  --gray-600: #43534a;
-  --gray-700: #35473e;
-  --gray-800: #283b32;
-  --gray-900: #1a2b23;
+  --gray-500: #59596d;
+  --gray-600: #48495e;
+  --gray-700: #383a50;
+  --gray-800: #2f3044;
+  --gray-900: #1d1e30;
   --radius: 8px;
-  --glass-rim: inset 1px 1px 0 var(--glass-edge), inset -1px -1px 0 rgb(31 79 62 / 8%);
-  --shadow-control: var(--glass-rim), 1px 2px 3px rgb(31 57 44 / 12%);
-  --shadow-inset: inset 1px 2px 3px rgb(31 57 44 / 8%);
-  --shadow: var(--glass-rim), 1px 2px 3px rgb(34 64 47 / 7%), 3px 8px 20px -9px rgb(30 61 43 / 19%);
+  --glass-rim: inset 1px 1px 0 var(--glass-edge), inset -1px -1px 0 rgb(50 49 80 / 8%);
+  --shadow-control: var(--glass-rim), 1px 2px 3px rgb(43 40 70 / 12%);
+  --shadow-inset: inset 1px 2px 3px rgb(43 40 70 / 8%);
+  --shadow: var(--glass-rim), 1px 2px 3px rgb(52 48 75 / 7%), 3px 8px 20px -9px rgb(44 40 73 / 19%);
   --shadow-lg:
-    var(--glass-rim), 2px 5px 9px -3px rgb(37 61 49 / 15%), 8px 26px 52px -16px rgb(24 54 41 / 26%);
-  --surface: #fffef9;
+    var(--glass-rim), 2px 5px 9px -3px rgb(54 49 78 / 15%), 8px 26px 52px -16px rgb(35 32 59 / 26%);
+  --surface: #fffefa;
   --on-fill: #fff;
-  --document-mark: #205c51; /* Fixed ink on the scan in both themes. */
+  --document-mark: #444a92; /* Fixed ink on the scan in both themes. */
   --document-paper: #fff; /* Scans with transparent pixels keep their original paper ground. */
-  --surface-raised: #f9f8ef;
+  --surface-raised: #f9f7f4;
   --surface-nav: var(--surface-raised);
   --surface-float: var(--surface);
   --surface-bar: var(--surface);
   --surface-chip: var(--surface);
   --ink-muted: var(--gray-600);
-  --line: #c8d2c6;
-  --line-faint: rgb(62 84 70 / 12%);
-  --line-nav: rgb(62 84 70 / 16%);
-  --line-card: rgb(62 84 70 / 19%);
-  --control-border: #78877a;
+  --line: #cccad5;
+  --line-faint: rgb(67 66 91 / 12%);
+  --line-nav: rgb(67 66 91 / 16%);
+  --line-card: rgb(67 66 91 / 19%);
+  --control-border: #817f94;
   --glass-panel: var(--surface-raised);
   --glass-edge: rgb(255 255 255 / 85%);
   --glass-sheen: none;
-  --glass-reeds: none;
   --button-sheen: none;
   --glass-face: var(--glass-sheen), var(--glass-panel);
   --paper-grain: url('./assets/paper-fibers.png') 0 0 / 192px 192px repeat;
@@ -69,40 +69,39 @@
     0 6px 12px -8px var(--slate-shadow);
   --glass-filter: none;
   --scrim-filter: none;
-  --folio-shade: none;
-  --folio-art: url('./assets/glass-folio.webp');
-  --canvas-light: #fbf6e9;
-  --canvas-jade: #d4e1d8;
-  --canvas-mist: #e3e8df;
+  --cover-shade: none;
+  --canvas-light: #fbf2e5;
+  --canvas-indigo: #dcdff2;
+  --canvas-mist: #ede3dc;
   /* Two page edges enter from the lower right, below the reading area. */
   --canvas-leaves:
     radial-gradient(
       ellipse min(65vw, 940px) min(37vw, 320px) at 111% calc(100% + 74px),
-      rgb(113 156 141 / 24%) 94%,
-      rgb(175 202 184 / 40%) 99.5%,
-      rgb(251 252 231 / 75%) 100%,
-      rgb(73 109 90 / 10%) 100.5%,
+      rgb(151 154 190 / 24%) 94%,
+      rgb(195 196 218 / 40%) 99.5%,
+      rgb(255 250 240 / 75%) 100%,
+      rgb(104 101 138 / 10%) 100.5%,
       transparent 105%
     ),
     radial-gradient(
       ellipse min(90vw, 1240px) min(34vw, 300px) at 108% calc(100% + 25px),
-      rgb(188 204 174 / 30%) 98%,
-      rgb(250 249 225 / 70%) 100%,
-      rgb(95 125 104 / 8%) 100.5%,
+      rgb(210 193 181 / 30%) 98%,
+      rgb(255 247 230 / 70%) 100%,
+      rgb(131 107 99 / 8%) 100.5%,
       transparent 105%
     );
   --canvas-wash:
-    radial-gradient(ellipse 85vw 620px at 0% 0%, var(--canvas-jade), transparent),
+    radial-gradient(ellipse 85vw 620px at 0% 0%, var(--canvas-indigo), transparent),
     radial-gradient(ellipse 68vw 540px at 77% 0%, var(--canvas-light), transparent),
     radial-gradient(ellipse at 95% 80%, var(--canvas-mist), transparent 54%);
   --overlay: rgba(20, 31, 34, 0.58);
   --ink-glow: rgba(36, 52, 58, 0.06);
   --ink-glow-hover: rgba(36, 52, 58, 0.1);
   --ink-glow-tight: rgba(36, 52, 58, 0.12);
-  --primary-glow: rgb(32 92 81 / 9%);
-  --primary-glow-soft: rgb(32 92 81 / 6%);
-  --primary-line: rgb(32 92 81 / 28%);
-  --accent-glow: rgb(153 68 39 / 18%);
+  --primary-glow: rgb(68 74 146 / 9%);
+  --primary-glow-soft: rgb(68 74 146 / 6%);
+  --primary-line: rgb(68 74 146 / 28%);
+  --accent-glow: rgb(153 81 45 / 18%);
   --slate-shadow: rgba(15, 23, 42, 0.18);
   --slate-shadow-soft: rgb(15 23 42 / 10%);
   --pdf-grid: rgba(80, 80, 80, 0.22);
@@ -115,8 +114,12 @@
   --font-mono: ui-monospace, SFMono-Regular, Consolas, var(--font-rare), monospace;
   --motion-fast: 120ms;
   --motion-normal: 180ms;
-  --motion-slow: 220ms;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --motion-slow: 260ms;
+  --motion-shared: 360ms;
+  --ease-in: cubic-bezier(0.4, 0, 0.8, 0.4);
+  --ease-travel: cubic-bezier(0.22, 0.8, 0.22, 1);
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+  --ease-out: cubic-bezier(0.16, 0.8, 0.28, 1);
   --button-scale-transition: scale var(--motion-fast) var(--ease-out);
   --control-height: 40px;
   --control-height-sm: 34px;
@@ -199,10 +202,10 @@
   --badge-rejected-ink: var(--danger-ink);
   --diff-del-bg: var(--danger-bg);
   --diff-del-ink: var(--danger-ink);
-  --source-wash: #f1ede2;
+  --source-wash: #f3ebe0;
   --paper-bright: var(--surface);
   --paper-quiet: var(--surface-raised);
-  --auth-shade: #233f46;
+  --auth-shade: #33354d;
   --auth-sand: #d6c9af;
   --work-active-bg: var(--primary-light);
   --work-active-ink: var(--primary-dark);
@@ -227,47 +230,34 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {
     :root {
-      --glass-panel: rgb(255 255 250 / 61%);
+      --glass-panel: rgb(255 254 251 / 61%);
       --glass-sheen: linear-gradient(
         135deg,
-        rgb(255 255 247 / 65%),
+        rgb(255 253 250 / 65%),
         rgb(255 255 253 / 13%) 42%,
         transparent 69%,
-        rgb(135 178 157 / 11%)
-      );
-      --glass-reeds: repeating-linear-gradient(
-        90deg,
-        rgb(34 82 64 / 12%) 0,
-        rgb(255 255 241 / 25%) 1px,
-        rgb(255 255 246 / 10%) 3px,
-        transparent 6px,
-        rgb(39 82 66 / 9%) 8px
+        rgb(152 156 195 / 11%)
       );
       --button-sheen: linear-gradient(
         155deg,
-        rgb(247 255 241 / 14%),
+        rgb(252 251 255 / 14%),
         transparent 54%,
-        rgb(12 36 27 / 16%)
+        rgb(25 26 55 / 16%)
       );
-      --surface-nav: rgb(245 250 245 / 76%);
-      --surface-float: rgb(253 254 250 / 94%);
-      --surface-bar: rgb(250 253 249 / 86%);
+      --surface-nav: rgb(247 246 252 / 76%);
+      --surface-float: rgb(254 253 251 / 94%);
+      --surface-bar: rgb(251 250 253 / 86%);
       --glass-filter: blur(16px) saturate(125%);
       --scrim-filter: blur(3px);
     }
     @media screen and (prefers-color-scheme: dark) {
       :root {
-        --glass-panel: rgb(40 55 46 / 87%);
-        --glass-sheen: linear-gradient(135deg, rgb(169 207 181 / 6%), transparent 56%);
-        --glass-reeds: repeating-linear-gradient(
-          90deg,
-          transparent 0 5px,
-          rgb(171 213 188 / 9%) 6px 8px
-        );
+        --glass-panel: rgb(41 43 62 / 87%);
+        --glass-sheen: linear-gradient(135deg, rgb(194 199 234 / 6%), transparent 56%);
         --button-sheen: none;
-        --surface-nav: rgb(28 41 34 / 92%);
-        --surface-float: rgb(42 56 47 / 98%);
-        --surface-bar: rgb(35 48 41 / 95%);
+        --surface-nav: rgb(29 30 46 / 92%);
+        --surface-float: rgb(44 45 65 / 98%);
+        --surface-bar: rgb(35 37 55 / 95%);
       }
     }
   }
@@ -275,52 +265,57 @@
 @media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --primary: #98d9bf;
-    --primary-dark: #b5e7ce;
-    --primary-light: #29453b;
-    --secondary: #7ca591;
+    --primary: #bbc3ff;
+    --primary-dark: #d4d9ff;
+    --primary-light: #333858;
+    --secondary: #9b9fc3;
     --danger: #f1989a;
     --warn: #e4bd77;
     --success: #a6cf95;
-    --paper: #141d19;
-    --paper-deep: #25352c;
-    --ink: #edf3e9;
-    --accent: #f0aa87;
-    --gray-50: #1c2722;
-    --gray-100: #25322b;
-    --gray-200: #34443a;
-    --gray-300: #4c6052;
-    --gray-500: #b1bfb2;
-    --gray-600: #c2cec0;
-    --gray-700: #d4dfd0;
-    --gray-800: #e0eade;
-    --gray-900: #f2f5ec;
-    --surface: #222e27;
-    --on-fill: #10271e;
-    --surface-raised: #29372e;
-    --line: #425549;
-    --line-faint: rgb(185 205 189 / 12%);
-    --line-nav: rgb(185 205 189 / 16%);
-    --line-card: rgb(185 205 189 / 22%);
-    --control-border: #809985;
-    --canvas-light: #31352a;
-    --canvas-jade: #233d34;
-    --canvas-mist: #283730;
-    --glass-edge: rgb(191 222 196 / 16%);
-    --folio-shade: linear-gradient(125deg, rgb(13 34 26 / 88%) 10%, rgb(13 34 26 / 48%) 70%);
+    --paper: #151622;
+    --paper-deep: #26283a;
+    --ink: #f4f1f6;
+    --accent: #f2b58d;
+    --gray-50: #1d1e2e;
+    --gray-100: #262839;
+    --gray-200: #34364c;
+    --gray-300: #52556f;
+    --gray-500: #b9bbcd;
+    --gray-600: #cbccda;
+    --gray-700: #dddde9;
+    --gray-800: #e7e6ef;
+    --gray-900: #f8f6fb;
+    --surface: #222432;
+    --on-fill: #1b1e39;
+    --surface-raised: #292c3e;
+    --line: #45475c;
+    --line-faint: rgb(195 194 219 / 12%);
+    --line-nav: rgb(195 194 219 / 16%);
+    --line-card: rgb(195 194 219 / 22%);
+    --control-border: #9093ac;
+    --canvas-light: #322c35;
+    --canvas-indigo: #292e50;
+    --canvas-mist: #322c3e;
+    --glass-edge: rgb(208 206 235 / 16%);
+    --cover-shade: linear-gradient(
+      145deg,
+      rgb(21 22 34 / 86%) 3%,
+      rgb(21 22 34 / 62%) 27%,
+      rgb(21 22 34 / 18%) 67%
+    );
     --paper-grain: none;
     --canvas-leaves: none;
-    --overlay: rgb(5 12 8 / 75%);
-    --ink-glow: rgb(214 231 215 / 7%);
-    --ink-glow-hover: rgb(214 231 215 / 10%);
-    --ink-glow-tight: rgb(214 231 215 / 14%);
-    --primary-glow: rgb(152 217 191 / 12%);
-    --primary-glow-soft: rgb(152 217 191 / 8%);
-    --primary-line: rgb(152 217 191 / 34%);
-    --accent-glow: rgb(240 170 135 / 20%);
-    --slate-shadow: rgb(4 12 8 / 48%);
-    --slate-shadow-soft: rgb(4 12 8 / 32%);
-    --pdf-mask: rgb(28 39 34 / 92%);
+    --overlay: rgb(9 10 19 / 75%);
+    --ink-glow: rgb(226 226 245 / 7%);
+    --ink-glow-hover: rgb(226 226 245 / 10%);
+    --ink-glow-tight: rgb(226 226 245 / 14%);
+    --primary-glow: rgb(187 195 255 / 12%);
+    --primary-glow-soft: rgb(187 195 255 / 8%);
+    --primary-line: rgb(187 195 255 / 34%);
+    --accent-glow: rgb(242 181 141 / 20%);
+    --slate-shadow: rgb(8 8 17 / 48%);
+    --slate-shadow-soft: rgb(8 8 17 / 32%);
+    --pdf-mask: rgb(29 30 46 / 92%);
     --danger-bg: #462a2d;
     --danger-border: #785153;
     --danger-ink: #f3b5b4;
@@ -344,13 +339,12 @@
     --info-ink-deep: #c9e5eb;
     --badge-reviewing-bg: #3b303d;
     --badge-reviewing-ink: #debedc;
-    --source-wash: #33362c;
+    --source-wash: #35303a;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root {
     --glass-sheen: none;
-    --glass-reeds: none;
     --button-sheen: none;
     --paper-grain: none;
     --shadow-sheet: none;
@@ -463,7 +457,8 @@ a:hover {
   color: var(--primary-dark);
   font-weight: 650;
 }
-.section-tabs a[aria-current='page']::after {
+.section-tabs__ink,
+.section-tabs a[aria-current='page']:not(:has(.section-tabs__ink))::after {
   content: '';
   position: absolute;
   inset-inline: var(--space-3);
@@ -486,6 +481,7 @@ a:hover {
   }
 }
 @media (forced-colors: active) {
+  .section-tabs__ink,
   .section-tabs a[aria-current='page']::after {
     border-block-end: 2px solid Highlight;
   }
@@ -497,6 +493,11 @@ a:hover {
   .section-tabs a {
     min-height: var(--control-height-touch);
   }
+}
+
+.motion-title {
+  display: inline-block;
+  max-width: 100%;
 }
 
 /* Buttons */
@@ -1135,9 +1136,9 @@ tr:hover td {
 }
 .progress-bar {
   height: 100%;
-  background: var(--primary);
+  background: linear-gradient(90deg, var(--primary-dark), var(--primary));
   border-radius: var(--radius-pill);
-  transition: width var(--motion-normal) var(--ease-out);
+  transition: width var(--motion-shared) var(--ease-travel);
 }
 
 /* Utilities */
@@ -1740,7 +1741,7 @@ tr:hover td {
   border-radius: var(--radius-pill);
   background: linear-gradient(90deg, var(--gray-100), var(--gray-200), var(--gray-100));
   background-size: 200% 100%;
-  animation: skeleton-pulse 1.3s infinite linear;
+  animation: skeleton-pulse 1.65s ease-in-out infinite;
 }
 .skeleton-line--short {
   width: 36%;
@@ -1990,18 +1991,6 @@ tr:hover td {
 }
 .confirmation-dialog:has(.confirmation-dialog__mark) {
   grid-template-columns: auto minmax(0, 1fr);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .confirmation-dialog {
-    animation: dialog-enter var(--motion-normal) var(--ease-out);
-  }
-  @keyframes dialog-enter {
-    from {
-      opacity: 0.5;
-      scale: 0.98;
-      translate: 0 6px;
-    }
-  }
 }
 .confirmation-dialog > div {
   min-width: 0;

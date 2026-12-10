@@ -51,7 +51,7 @@
   animation: ui-disclosure-open var(--motion-normal) var(--ease-out);
 }
 .app-disclosure__content[data-state='closed'] {
-  animation: ui-disclosure-close var(--motion-fast) var(--ease-out);
+  animation: ui-disclosure-close var(--motion-fast) var(--ease-in);
 }
 .app-disclosure__body {
   padding: var(--space-2) 0 var(--space-3);
@@ -98,6 +98,8 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: var(--radius-circle);
+}
+.app-button[aria-busy='true'] .app-button__spinner {
   animation: ui-spin 700ms linear infinite;
 }
 .app-select-trigger {
@@ -218,7 +220,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .app-menu[data-state='open'],
-  .app-button__spinner {
+  .app-button[aria-busy='true'] .app-button__spinner {
     animation: none;
   }
 }

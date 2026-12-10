@@ -180,7 +180,9 @@
           <td class="admin-project-identity">
             <div class="admin-project-name">
               <RouterLink :to="`/admin/projects/${item.project.id}`" class="project-name-link">
-                {{ item.project.name }}
+                <span v-shared-element="'project-' + item.project.id" class="motion-title">{{
+                  item.project.name
+                }}</span>
               </RouterLink>
               <ProjectPurposeBadge :purpose="item.project.purpose" />
             </div>
@@ -246,6 +248,7 @@
 </template>
 
 <script setup>
+import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import ProjectHubTabs from '@/components/ProjectHubTabs.vue'
 import { useQueueReturnPosition } from '@/composables/useQueueReturnPosition'

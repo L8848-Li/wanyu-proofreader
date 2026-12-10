@@ -30,6 +30,8 @@
         <label class="toggle-field mb-4"
           ><input
             v-model="form.tone_equivalence"
+            class="motion-switch"
+            role="switch"
             type="checkbox"
             :disabled="saving"
           />允许指定记音字段的声调普通数字与右上标等价（数字、顺序及所属音节须相同）</label

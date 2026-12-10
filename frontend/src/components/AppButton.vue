@@ -1,12 +1,14 @@
 <template>
   <button
     ref="element"
+    @click="ripple"
     :type="type"
     class="btn app-button"
     :class="[variants[variant], { 'btn-sm': size === 'sm', 'app-button--busy': loading }]"
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
   >
+    <span ref="rippleLayer" class="app-button__ripple" aria-hidden="true"></span>
     <span
       class="app-button__content"
       :class="{
@@ -50,6 +52,30 @@ const variants = {
   danger: 'btn-danger'
 }
 const element = ref(null)
+const rippleLayer = ref(null)
+function ripple(event) {
+  const layer = rippleLayer.value
+  if (!layer?.animate || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches)
+    return
+  const { left, top, width, height } = layer.getBoundingClientRect()
+  const x = event.detail ? event.clientX - left : width / 2
+  const y = event.detail ? event.clientY - top : height / 2
+  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
+  const center = `${x}px ${y}px`
+  for (const animation of layer.getAnimations()) animation.cancel()
+  const tokens = getComputedStyle(layer)
+  layer.animate(
+    [
+      { clipPath: `circle(0px at ${center})`, opacity: 0.22 },
+      { clipPath: `circle(${radius}px at ${center})`, opacity: 0 }
+    ],
+    {
+      id: 'button-ripple',
+      duration: parseFloat(tokens.getPropertyValue('--motion-shared')),
+      easing: tokens.getPropertyValue('--ease-out').trim()
+    }
+  )
+}
 defineExpose({ focus: (options) => element.value?.focus(options) })
 </script>
 <style scoped>
@@ -58,6 +84,14 @@ defineExpose({ focus: (options) => element.value?.focus(options) })
   display: inline-grid;
   justify-items: center;
   max-width: 100%;
+}
+.app-button__ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
 }
 .app-button__content,
 .app-button__loading-content {

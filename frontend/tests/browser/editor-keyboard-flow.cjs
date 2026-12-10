@@ -423,7 +423,11 @@ async function main() {
       await dialog.getByRole('button', { name: '退回中…' }).waitFor()
       await page.keyboard.press('Escape')
       assert.equal(await dialog.isVisible(), true, 'Escape dismissed a pending return')
-      await page.locator('.modal-backdrop').click({ position: { x: 5, y: 5 } })
+      // A previous dialog may still be fading out. Target the one accepting input.
+      await page
+        .locator('.modal-backdrop')
+        .filter({ has: dialog })
+        .click({ position: { x: 5, y: 5 } })
       assert.equal(await dialog.isVisible(), true, 'backdrop dismissed a pending return')
       assert.equal(await dialog.getByRole('button', { name: '取消' }).isDisabled(), true)
       assert.equal(await basis.isDisabled(), true)

@@ -7,7 +7,13 @@
       :aria-current="active === item.key ? 'page' : undefined"
       :class="{ 'is-active': active === item.key }"
     >
-      {{ item.label }}
+      {{ item.label
+      }}<span
+        v-if="active === item.key"
+        v-shared-element="'ink-workspace-' + projectId"
+        class="section-tabs__ink"
+        aria-hidden="true"
+      ></span>
     </RouterLink>
   </nav>
   <RouterLink
@@ -19,6 +25,7 @@
   </RouterLink>
 </template>
 <script setup>
+import { vSharedElement } from '@/lib/sharedMotion'
 import { computed, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'

@@ -353,6 +353,7 @@
     overflow: hidden;
     border-start-end-radius: inherit;
     border-end-end-radius: inherit;
+    filter: sepia(0.42) hue-rotate(182deg) saturate(0.76);
     background: var(--still-life-photo) 60% center / cover no-repeat;
     mask-image: linear-gradient(to right, transparent, var(--ink) 30%);
   }

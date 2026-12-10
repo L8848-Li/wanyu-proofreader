@@ -173,7 +173,12 @@
         </p>
         <RareCharacterNotice :texts="previewFontTexts" />
         <label class="tone-check"
-          ><input v-model="exceptionsOnly" type="checkbox" />只看需要人工判断或未处理的单元格</label
+          ><input
+            v-model="exceptionsOnly"
+            class="motion-switch"
+            role="switch"
+            type="checkbox"
+          />只看需要人工判断或未处理的单元格</label
         >
         <p class="tone-scroll-hint text-sm text-muted">左右滑动查看候选与结果。</p>
         <AppDataTable label="调值上标候选预览" table-class="tone-preview-table"
@@ -210,8 +215,9 @@
               />
             </td>
             <td>
-              <span>{{ statusLabel(cell.status) }}</span
-              ><small v-if="cell.reason">{{ reasonLabel(cell.reason) }}</small>
+              <span>{{ statusLabel(cell.status) }}</span><small v-if="cell.reason">{{
+                reasonLabel(cell.reason)
+              }}</small>
             </td>
           </tr></AppDataTable
         >

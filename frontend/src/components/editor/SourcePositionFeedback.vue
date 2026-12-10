@@ -1,6 +1,7 @@
 <template>
   <button
     v-if="!editing"
+    ref="trigger"
     type="button"
     class="pdf-tool position-trigger"
     aria-haspopup="dialog"
@@ -44,7 +45,8 @@
           </label>
           <div class="position-geometry">
             <label v-if="suggestion" class="position-attach">
-              <input v-model="attach" type="checkbox" /> 附上我的建议框
+              <input v-model="attach" class="motion-switch" role="switch" type="checkbox" />
+              附上我的建议框
             </label>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="edit">
               <AppIcon name="frame-edit" />
@@ -68,6 +70,7 @@
 
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
+import { moveSharedElement, visibleBox } from '@/lib/sharedMotion'
 import AppIcon from '@/components/AppIcon.vue'
 import { sendSourceFeedback } from '@/services/pagesService'
 import { getPbMessage } from '@/utils/pbErrors'
@@ -83,6 +86,7 @@ const props = defineProps({
   suggestion: { type: Object, default: null }
 })
 const emit = defineEmits(['edit', 'sent', 'recheck'])
+const trigger = ref(null)
 const dialog = ref(null)
 const opened = ref(false)
 const kind = ref('')
@@ -104,12 +108,16 @@ function open() {
   resumingRepair = false
   error.value = ''
   opened.value = true
+  const origin = visibleBox(trigger.value?.querySelector('.app-icon'))
   dialog.value.showModal()
+  moveSharedElement(origin, dialog.value.querySelector('.position-header .app-icon'))
 }
 function close() {
   // Release the editor's modal shortcut guard before the browser's queued close event.
   opened.value = false
+  const origin = visibleBox(dialog.value.querySelector('.position-header .app-icon'))
   dialog.value.close()
+  moveSharedElement(origin, trigger.value?.querySelector('.app-icon'))
 }
 function edit() {
   resumingRepair = true

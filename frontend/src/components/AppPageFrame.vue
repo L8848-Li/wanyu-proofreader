@@ -11,11 +11,11 @@
         <svg class="frame-rails" width="100%" height="100%" fill="none" focusable="false">
           <defs>
             <linearGradient id="page-frame-metal" x2="100%" y2="68%">
-              <stop stop-color="var(--podium-green)" />
+              <stop stop-color="var(--podium-ink)" />
               <stop offset=".28" stop-color="var(--frame-brass)" />
               <stop offset=".45" stop-color="var(--podium-gold)" />
               <stop offset=".62" stop-color="var(--frame-brass)" />
-              <stop offset="1" stop-color="var(--podium-green)" />
+              <stop offset="1" stop-color="var(--podium-ink)" />
             </linearGradient>
           </defs>
           <rect class="frame-rim" />
@@ -112,7 +112,7 @@ const curves = computed(() => {
 .page-frame {
   --frame-brass: #a78245;
   --frame-amber: #d39a43;
-  --frame-jade: #52af98;
+  --frame-indigo: #8994eb;
   --frame-glint: #fff2cd;
   position: absolute;
   inset: var(--space-2);
@@ -177,7 +177,7 @@ const curves = computed(() => {
   }
 
   .trail-jade {
-    stroke: var(--frame-jade);
+    stroke: var(--frame-indigo);
     stroke-dasharray: 3 97;
   }
 

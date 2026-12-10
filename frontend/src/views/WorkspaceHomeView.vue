@@ -190,7 +190,9 @@
             >
               <span class="workbench-project__name"
                 ><AppIcon name="project" /><span
-                  ><strong>{{ project.name }}</strong
+                  ><strong v-shared-element="'project-' + project.id" class="motion-title">{{
+                    project.name
+                  }}</strong
                   ><ProjectPurposeBadge :purpose="project.purpose" /><small>{{
                     project.managed ? '管理项目' : '参与校对'
                   }}</small></span
@@ -228,6 +230,7 @@
   </main>
 </template>
 <script setup>
+import { vSharedElement } from '@/lib/sharedMotion'
 import ProjectPurposeBadge from '@/components/ProjectPurposeBadge.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { measureBusiness } from '@/lib/businessMetrics'

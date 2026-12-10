@@ -50,7 +50,11 @@
         <AppPageFrame><slot /></AppPageFrame>
       </div>
     </div>
-    <AppModal :open="navigationOpen" title-id="app-navigation-title" @close="navigationOpen = false"
+    <AppModal
+      drawer
+      :open="navigationOpen"
+      title-id="app-navigation-title"
+      @close="navigationOpen = false"
       ><h2 id="app-navigation-title" class="sr-only">导航</h2>
       <AppNavigation @navigate="navigationOpen = false" /><template #actions
         ><button type="button" class="btn btn-secondary" @click="navigationOpen = false">
